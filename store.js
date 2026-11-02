@@ -180,7 +180,14 @@
     settings = Object.assign({}, settings, patch);
     write(K.settings, settings);
     if (connected() && (!wasConnected || oldUrl !== settings.apiUrl)) {
-      // Moving from demo to a real backend: start fresh from the server
+      // Moving to a real backend: start fresh from the server.
+      // Coming from "on this phone only", keep what was logged here and send it
+      // (but not the example week). The backend skips ids it has already seen.
+      if (!wasConnected) {
+        const have = new Set(queue.map(e => e.id));
+        queue = queue.concat(events.filter(e => !e.example && !have.has(e.id)));
+        write(K.queue, queue);
+      }
       write(K.cursor, 0);
       events = []; write(K.events, events);
       startPolling();

@@ -885,6 +885,7 @@
     list.push({ type: 'meds', time: jabs + 13 * HOUR, name: 'Calpol', source: 'app-beth' });
     list.push({ type: 'meds', time: jabs + 18 * HOUR, name: 'Calpol', source: 'app-sam' });
     list.push({ type: 'note', time: now - 5 * HOUR, note: 'Big spit-up after the feed, seemed fine after', source: 'app-beth' });
+    list.forEach(e => { e.example = true; });
     S.log(list);
     S.setSettings({ lastSeen: now - 6 * HOUR });
     handoverSince = now - 6 * HOUR;
