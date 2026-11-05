@@ -13,7 +13,22 @@
   const HOUR = 60 * MIN;
   const DAY = 24 * HOUR;
 
-  const TYPES = ['feed_start', 'feed_switch', 'feed', 'side_set', 'nappy', 'asleep', 'awake', 'meds', 'note', 'undo', 'edit'];
+  const TYPES = ['feed_start', 'feed_switch', 'feed', 'side_set', 'nappy', 'asleep', 'awake', 'meds', 'note', 'undo', 'edit', 'device_pages'];
+
+  // The Overlord device shows one screen at a time; its right-hand key moves to the next.
+  // Which screens, and in what order, is chosen in the app (a `device_pages` event).
+  const DEVICE_PAGES = ['feed', 'sleep', 'nappy', 'meds', 'today'];
+  const DEVICE_PAGES_DEFAULT = ['feed', 'sleep', 'nappy'];
+  const MAX_DEVICE_PAGES = 6;
+
+  // Known pages only, no repeats, at least one
+  function cleanDevicePages(pages) {
+    const out = [];
+    (Array.isArray(pages) ? pages : []).forEach(p => {
+      if (DEVICE_PAGES.indexOf(p) >= 0 && out.indexOf(p) < 0 && out.length < MAX_DEVICE_PAGES) out.push(p);
+    });
+    return out.length ? out : DEVICE_PAGES_DEFAULT.slice();
+  }
 
   function opposite(side) { return side === 'left' ? 'right' : 'left'; }
 
@@ -219,6 +234,7 @@
     let nextSide = { side: 'left', at: 0, why: 'default' };
     let lastNappy = null;
     let lastSleepEvent = null;
+    let devicePages = null;
     const doses = [];
     const closed = new Set();
     evs.forEach(e => { if (e.type === 'feed' && e.ref) closed.add(e.ref); });
@@ -249,6 +265,7 @@
         case 'nappy': lastNappy = e; break;
         case 'asleep': case 'awake': lastSleepEvent = e; break;
         case 'meds': doses.push(e); break;
+        case 'device_pages': devicePages = e.pages; break;
       }
     });
 
@@ -290,6 +307,7 @@
       meds: meds.map(m => medStatus(m, doses, now)),
       lastMeds: doses[doses.length - 1] || null,
       today: today,
+      devicePages: cleanDevicePages(devicePages),
       count: evs.length,
     };
   }
@@ -298,7 +316,7 @@
   function summarySince(events, since, opts) {
     opts = opts || {};
     const now = opts.now != null ? opts.now : Date.now();
-    const evs = effectiveEvents(events).filter(e => e.t > since && e.t <= now);
+    const evs = effectiveEvents(events).filter(e => e.t > since && e.t <= now && e.type !== 'device_pages');
     const out = { since: since, feeds: [], nappies: { total: 0, wet: 0, dirty: 0 }, meds: [], notes: [], sleepMinutes: 0, events: evs.length };
     evs.forEach(e => {
       if (e.type === 'feed') out.feeds.push(e);
@@ -323,7 +341,7 @@
     const now = opts.now != null ? opts.now : Date.now();
     const days = opts.days || 7;
     const lastDay = londonDayStart(Math.min(opts.end != null ? opts.end : now, now));
-    const evs = effectiveEvents(events).filter(e => e.t <= now);
+    const evs = effectiveEvents(events).filter(e => e.t <= now && e.type !== 'device_pages');
     const periods = sleepPeriods(evs, now);
     const finished = new Set(evs.filter(e => e.type === 'feed' && e.ref).map(e => e.ref));
 
@@ -397,11 +415,15 @@
     if (['feed_start', 'feed_switch', 'side_set'].indexOf(e.type) >= 0 && e.side !== 'left' && e.side !== 'right') return 'bad side';
     if (e.type === 'nappy' && ['wet', 'dirty', 'both'].indexOf(e.detail) < 0) return 'bad nappy detail';
     if ((e.type === 'undo' || e.type === 'edit') && !e.ref) return 'missing ref';
+    if (e.type === 'device_pages') {
+      if (!Array.isArray(e.pages) || !e.pages.length) return 'missing pages';
+      if (e.pages.some(p => DEVICE_PAGES.indexOf(p) < 0)) return 'unknown page';
+    }
     return null;
   }
 
   const api = {
-    TZ, FEED_AUTO_CLOSE_MIN, TYPES,
+    TZ, FEED_AUTO_CLOSE_MIN, TYPES, DEVICE_PAGES, DEVICE_PAGES_DEFAULT, MAX_DEVICE_PAGES, cleanDevicePages,
     opposite, londonParts, londonOffset, londonDayStart, londonDayKey, londonHour,
     effectiveEvents, deriveState, finishFeed, feedMinutes, feedEnd, medStatus,
     sleepPeriods, summarySince, validateEvent, daySummaries, longestSleep,

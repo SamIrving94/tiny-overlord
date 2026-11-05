@@ -69,6 +69,7 @@ Everything is an event in one log. Nothing is ever deleted: `undo` cancels an ev
 | `note` | `note` | |
 | `undo` | `ref` | Undoing an `undo` brings the event back |
 | `edit` | `ref`, `patch` (e.g. `{time, detail, sides, minutes, check}`) | Applied oldest first |
+| `device_pages` | `pages`, e.g. `["feed", "sleep", "nappy"]` | Which screens the Overlord device cycles through, in order. Any of `feed`, `sleep`, `nappy`, `meds`, `today`. The latest one counts. Set in **Settings → The Overlord's screens**. |
 
 Every event also has `id`, `time` (ISO 8601 UTC) and `source` (`app-sam`, `app-beth`, `device`).
 

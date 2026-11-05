@@ -267,6 +267,12 @@ input[type="text"], input[type="url"], input[type="password"], input[type="date"
   min-height: 52px; padding: 8px 18px; border-radius: 14px; background: var(--surface-2); font-size: 18px;
 }
 .choice button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.screen-row { border-top: 1px solid var(--line); padding: 12px 0; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.screen-name { display: flex; gap: 12px; align-items: flex-start; font-size: 19px; }
+.screen-num { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-weight: 700; }
+.screen-keys { display: block; font-size: 16px; color: var(--ink-soft); }
+.screen-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.screen-btns .btn { flex: 1; min-width: 120px; }
 .med-edit { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .med-edit .inline { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 h2 { font-size: 22px; margin: 0 0 4px; }

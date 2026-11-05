@@ -210,3 +210,17 @@ test('day summaries: an earlier week, across the clocks going back', () => {
   assert.equal(days[0].end - days[0].start, 25 * 3600000);
   assert.equal(days[0].nappies, 1);
 });
+
+test('device screens: default, latest choice wins, undo goes back, junk cleaned', () => {
+  const O = require('../derive.js');
+  const now = Date.parse('2026-01-10T12:00:00Z');
+  assert.deepEqual(O.deriveState([], { now }).devicePages, ['feed', 'sleep', 'nappy']);
+  const a = { id: 'a', type: 'device_pages', time: '2026-01-10T10:00:00Z', pages: ['sleep', 'feed'] };
+  const b = { id: 'b', type: 'device_pages', time: '2026-01-10T11:00:00Z', pages: ['meds', 'meds', 'today', 'nope'] };
+  assert.deepEqual(O.deriveState([a], { now }).devicePages, ['sleep', 'feed']);
+  assert.deepEqual(O.deriveState([a, b], { now }).devicePages, ['meds', 'today']);
+  const u = { id: 'u', type: 'undo', ref: 'b', time: '2026-01-10T11:05:00Z' };
+  assert.deepEqual(O.deriveState([a, b, u], { now }).devicePages, ['sleep', 'feed']);
+  assert.equal(O.validateEvent({ id: 'x', type: 'device_pages', time: '2026-01-10T10:00:00Z', pages: [] }, now), 'missing pages');
+  assert.equal(O.daySummaries([a], { now, days: 1 })[0].logged, false);
+});

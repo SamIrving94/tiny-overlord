@@ -534,6 +534,45 @@
 
   // ---------- Settings ----------
 
+  // The Overlord shows one screen at a time. Its right-hand key goes to the next screen;
+  // the other three keys do what the screen says above them.
+  const DEVICE_SCREENS = {
+    feed: { name: 'Feed', keys: 'Left, Right, Start or Stop' },
+    sleep: { name: 'Sleep', keys: 'Start, Stop, Undo' },
+    nappy: { name: 'Nappy', keys: 'Wet, Dirty, Undo' },
+    meds: { name: 'Medicine', keys: 'Give, Undo' },
+    today: { name: 'Today', keys: 'Totals for today. Nothing to press' },
+  };
+
+  function deviceScreensCard() {
+    const pages = st.devicePages;
+    const rows = pages.map((p, i) =>
+      '<div class="screen-row">' +
+        '<div class="screen-name"><span class="screen-num">' + (i + 1) + '</span><span><b>' + esc(DEVICE_SCREENS[p].name) + '</b>' +
+          '<span class="screen-keys">' + esc(DEVICE_SCREENS[p].keys) + '</span></span></div>' +
+        '<div class="screen-btns">' +
+          (i > 0 ? '<button class="btn secondary small" data-action="screen-up" data-i="' + i + '" aria-label="Move ' + esc(DEVICE_SCREENS[p].name) + ' up">Move up</button>' : '') +
+          (pages.length > 1 ? '<button class="btn secondary small" data-action="screen-remove" data-i="' + i + '">Remove</button>' : '') +
+        '</div>' +
+      '</div>').join('');
+    const spare = O.DEVICE_PAGES.filter(p => pages.indexOf(p) < 0);
+    return '<section class="card"><h2>The Overlord\'s screens</h2>' +
+      '<p class="hint">The Overlord shows one screen at a time. The right-hand key goes to the next screen. The other three keys do what the screen says above them.</p>' +
+      rows +
+      (spare.length ? '<div class="field"><span class="label">Add a screen</span><div class="choice">' +
+        spare.map(p => '<button data-action="screen-add" data-page="' + p + '">' + esc(DEVICE_SCREENS[p].name) + '</button>').join('') +
+      '</div></div>' : '') +
+      '<p class="hint">The Overlord picks up changes the next time it wakes: within 10 minutes, or when you press one of its keys.</p>' +
+    '</section>';
+  }
+
+  function setDeviceScreens(pages) {
+    const names = pages.map(p => DEVICE_SCREENS[p].name).join(', ');
+    buzz();
+    const e = S.log({ type: 'device_pages', pages: pages });
+    toast('Saved: ' + names, [{ label: 'Undo', fn: () => { S.log({ type: 'undo', ref: e.id }); toast('Undone'); } }]);
+  }
+
   function viewSettings() {
     const s = S.settings;
     const who = ['Sam', 'Beth'];
@@ -570,6 +609,8 @@
         '<div class="field"><label for="baby-name">Name</label><input type="text" id="baby-name" data-setting="babyName" value="' + esc(s.babyName) + '" autocomplete="off"></div>' +
         '<div class="field"><label for="baby-born">Date of birth</label><input type="date" id="baby-born" data-setting="birthDate" value="' + esc(s.birthDate) + '"></div>' +
       '</section>' +
+
+      deviceScreensCard() +
 
       '<section class="card"><h2>Medicines</h2>' +
         '<p class="hint">Use the numbers on the packet, or what your pharmacist or GP told you. The app only reminds you of them.</p>' +
@@ -1052,6 +1093,20 @@
       meds.splice(Number(b.dataset.i), 1);
       S.setSettings({ meds: meds });
     },
+    'screen-up': b => {
+      const pages = st.devicePages.slice();
+      const i = Number(b.dataset.i);
+      if (i < 1) return;
+      [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
+      setDeviceScreens(pages);
+    },
+    'screen-remove': b => {
+      const pages = st.devicePages.slice();
+      if (pages.length < 2) return;
+      pages.splice(Number(b.dataset.i), 1);
+      setDeviceScreens(pages);
+    },
+    'screen-add': b => setDeviceScreens(st.devicePages.concat([b.dataset.page])),
     'connect': () => {
       const fromLink = S.readSetupLink($('#setup-paste').value);
       const patch = fromLink || { apiUrl: ($('#api-url').value || '').trim(), token: ($('#api-token').value || '').trim() };
