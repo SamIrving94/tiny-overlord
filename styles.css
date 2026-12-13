@@ -454,3 +454,4 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0 0
 .steps { margin: 10px 0 14px; padding-left: 22px; }
 .steps li { margin: 6px 0; line-height: 1.5; }
 a.btn { text-decoration: none; color: var(--ink); box-sizing: border-box; }
+.btn .ico { flex: none; }
