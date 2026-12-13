@@ -1,0 +1,16 @@
+{
+  "_about": "Words for the home-screen widget. Change them here and the widget picks them up within a day, no update needed. {baby} is the baby's name.",
+  "ageLines": {
+    "1": "Day one. Welcome to the world, {baby}.",
+    "7": "One week of looking after a whole new person.",
+    "14": "Two weeks. You are learning a whole new person.",
+    "21": "Three weeks of days and nights together.",
+    "28": "Four weeks. Look how far you have come.",
+    "42": "Six weeks together.",
+    "56": "Eight weeks of {baby}.",
+    "84": "Twelve weeks. A whole season of {baby}.",
+    "100": "One hundred days of {baby}.",
+    "183": "Half a year of {baby}.",
+    "365": "One whole year of {baby}."
+  }
+}

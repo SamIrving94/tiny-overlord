@@ -449,3 +449,8 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0 0
 .field.typed { margin-top: 12px; }
 .field.typed label { font-size: 16px; font-weight: 600; color: var(--ink-soft); }
 .field.typed input { max-width: 220px; }
+
+/* Settings: numbered steps (home-screen widget) */
+.steps { margin: 10px 0 14px; padding-left: 22px; }
+.steps li { margin: 6px 0; line-height: 1.5; }
+a.btn { text-decoration: none; color: var(--ink); box-sizing: border-box; }

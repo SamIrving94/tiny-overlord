@@ -306,14 +306,15 @@
 
   // Setup link: <app url>#setup=<base64 of {url, token}>
   function setupLink() {
-    const payload = btoa(JSON.stringify({ url: settings.apiUrl, token: settings.token }));
+    // The baby's name and birthday travel too, for the home-screen widget's special days
+    const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ url: settings.apiUrl, token: settings.token, name: settings.babyName || '', born: settings.birthDate || '' }))));
     return location.origin + location.pathname + '#setup=' + encodeURIComponent(payload);
   }
   function readSetupLink(text) {
     const m = String(text || '').match(/setup=([^&\s]+)/);
     if (!m) return null;
     try {
-      const v = JSON.parse(atob(decodeURIComponent(m[1])));
+      const v = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
       return v && v.url ? { apiUrl: v.url, token: v.token || '' } : null;
     } catch (e) { return null; }
   }

@@ -887,6 +887,16 @@
             '<div class="stack"><button class="btn primary" data-action="connect">Connect</button></div>') +
       '</section>' +
 
+      (connected ? '<section class="card"><h2>Home-screen widget</h2>' +
+        '<p>For Android phones: how the baby is right now on your home screen, with one button for the next thing.</p>' +
+        '<ol class="steps"><li>Tap <b>Download the widget</b>, then open the file. Allow installing when Android asks.</li>' +
+        '<li>Tap <b>Copy setup link</b>. Open <b>Overlord widget</b>, paste it, and type your name.</li>' +
+        '<li>Press and hold your home screen, tap <b>Widgets</b>, and add <b>The Tiny Overlord</b>. Make it 3 rows tall to see today\'s strip.</li></ol>' +
+        '<div class="pair"><a class="btn secondary small" href="widget/overlord-widget.apk" download>' + icon('download') + 'Download the widget</a>' +
+        '<button class="btn secondary small" data-action="copy-setup">Copy setup link</button></div>' +
+        '<p class="hint">New versions arrive by themselves: the widget shows "Update ready", tap it, then Update.</p>' +
+      '</section>' : '') +
+
       '<section class="card"><h2>Keep a copy</h2>' +
         '<p>Save every entry ever logged as a spreadsheet file on this phone. The Google Sheet is the main copy; this one is yours to keep somewhere else.</p>' +
         '<div class="stack"><button class="btn secondary small" data-action="download">' + icon('download') + 'Download everything</button></div>' +

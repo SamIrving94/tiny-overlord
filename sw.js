@@ -2,7 +2,7 @@
    The app's own files come from the network when it's quick, otherwise from the saved copy,
    so it always opens, even with no signal.
    Calls to the backend always go to the network (the app queues them itself). */
-const VERSION = 'tto-v10';
+const VERSION = 'tto-v11';
 const FILES = ['./', 'index.html', 'styles.css', 'derive.js', 'store.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -34,6 +34,8 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin !== self.location.origin) return;
+  // The home-screen widget's files: always straight from the network, never a saved copy
+  if (url.pathname.indexOf('/widget/') >= 0) return;
 
   // App files: the network if it answers within 2 seconds (so updates arrive), otherwise the saved copy
   event.respondWith(
