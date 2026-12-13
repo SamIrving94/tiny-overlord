@@ -8,7 +8,11 @@
 
   const K = { settings: 'tto.settings', events: 'tto.events', queue: 'tto.queue', seq: 'tto.seq', cursor: 'tto.cursor' };
   const KEEP_DAYS = 45;          // how much history this phone keeps when connected
-  const POLL_MS = 20000;
+  // How often to check for the other phone's entries while the app is open:
+  // every 5 seconds while someone is using it, every 20 seconds once it has sat untouched for 2 minutes.
+  const FAST_MS = 5000;
+  const SLOW_MS = 20000;
+  const FAST_FOR = 2 * 60000;
 
   const DEFAULT_SETTINGS = {
     who: '',
@@ -72,7 +76,8 @@
     if (connected()) { queue = queue.concat(made); write(K.queue, queue); }
     else { events = events.concat(made); write(K.events, events); }
     emit();
-    if (connected()) flush();
+    // Send it, then check straight away for anything the other phone has logged
+    if (connected()) { active(); flush().then(pull); }
     return Array.isArray(partial) ? made : made[0];
   }
 
@@ -158,17 +163,43 @@
     }
   }
 
-  async function sync() { await flush(); await pull(); }
+  // Send what's waiting, then fetch what's new. Only one at a time.
+  let syncing = null;
+  function sync() {
+    if (!syncing) syncing = (async () => { try { await flush(); await pull(); } finally { syncing = null; } })();
+    return syncing;
+  }
 
-  function startPolling() {
+  // Each check is booked when the one before has finished, so slow answers never pile up
+  let lastActive = Date.now();
+  function schedule() {
     stopPolling();
     if (!connected()) return;
-    sync();
-    pollTimer = setInterval(() => { if (document.visibilityState === 'visible') sync(); }, POLL_MS);
+    const fast = !status.error && Date.now() - lastActive < FAST_FOR;
+    pollTimer = setTimeout(async () => {
+      if (document.visibilityState === 'visible') await sync();
+      schedule();
+    }, fast ? FAST_MS : SLOW_MS);
   }
-  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+  // Someone is using the app: check often again (and at once, if it had gone quiet)
+  function active() {
+    const wasQuiet = Date.now() - lastActive >= FAST_FOR;
+    lastActive = Date.now();
+    if (wasQuiet && connected()) { sync(); schedule(); }
+  }
 
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && connected()) sync(); });
+  function startPolling() {
+    if (!connected()) return stopPolling();
+    lastActive = Date.now();
+    sync();
+    schedule();
+  }
+  function stopPolling() { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; }
+
+  document.addEventListener('pointerdown', active, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && connected()) { lastActive = Date.now(); sync(); schedule(); }
+  });
   window.addEventListener('online', () => { status.online = true; emit(); if (connected()) sync(); });
   window.addEventListener('offline', () => { status.online = false; emit(); });
 

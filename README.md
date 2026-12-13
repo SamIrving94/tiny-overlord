@@ -31,6 +31,7 @@ The app checks for new files each time it opens, so phones pick up changes withi
 - **A friendly face**: the Overlord (a small crowned baby) says hello by name at the top of Now, and shows what the baby is doing: awake, asleep or feeding.
 - **One colour per thing**: feed is coral, nappy is mint, sleep is violet, medicine is sky blue, and sunshine yellow is the Overlord's own colour. Each card, its button and its pop-up use that colour, on Now, Today and Week. Button words are always dark, so they stay easy to read. At night the colours turn into quiet warm tones.
 - **Two fonts**: Fredoka (round and friendly) for the big words and buttons, Atkinson Hyperlegible (made to be easy to read) for everything small.
+- **Sharing between phones**: while the app is open it checks for the other phone's entries every 5 seconds (every 20 seconds once it has sat untouched for 2 minutes), and straight after you log something. Tap the pill in the top corner ("All saved") to check at once.
 - **Now**: one main card answers "which side, and when was the last feed?", with one big button to start the feed. Below it are three rows: Nappy, Sleep and Medicine, each with a status line and a clearly worded button.
 - **While you were away**: if you haven't opened the app for 45 minutes or more and someone else has logged something, a card at the top sums up what happened.
 - **Medicine**: each medicine has a minimum gap and a maximum per 24 hours, or is once a day. The app says "OK to give" or "Not before 14:20". Logging too soon needs a second, deliberate tap.

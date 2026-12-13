@@ -208,6 +208,7 @@
     else if (S.status.error || !S.status.online) { cls = 'pending'; text = 'Offline, saved here'; }
     el.className = 'sync ' + cls;
     el.innerHTML = '<span class="dot"></span>' + esc(text);
+    el.setAttribute('aria-label', S.connected() ? text + '. Tap to check for updates' : text + '. Tap to set up sharing');
   }
 
   // ---------- Now ----------
@@ -988,6 +989,13 @@
 
   const actions = {
     'go': b => go(b.dataset.view),
+    // The pill in the top corner: check for the other phone's entries right now
+    'sync-now': async () => {
+      if (!S.connected()) return go('settings');
+      toast('Checking…');
+      await S.sync();
+      toast(S.status.error || !S.status.online ? 'Could not check just now. Everything is saved on this phone.' : 'Up to date');
+    },
     'sheet-close': () => closeSheet(),
     'handover-done': () => { handoverSince = 0; handoverShowing = false; S.setSettings({ lastSeen: Date.now() }); },
 
