@@ -29,7 +29,8 @@ The app checks for new files each time it opens, so phones pick up changes withi
 ## What it does
 
 - **A friendly face**: the Overlord (a small crowned baby) says hello by name at the top of Now, and shows what the baby is doing: awake, asleep or feeding.
-- **One colour per thing**: feed is peach, nappy is mint, sleep is lilac, medicine is blue. The same colours are used on Now, Today and Week. At night they turn into quiet warm tones.
+- **One colour per thing**: feed is coral, nappy is mint, sleep is violet, medicine is sky blue, and sunshine yellow is the Overlord's own colour. Each card, its button and its pop-up use that colour, on Now, Today and Week. Button words are always dark, so they stay easy to read. At night the colours turn into quiet warm tones.
+- **Two fonts**: Fredoka (round and friendly) for the big words and buttons, Atkinson Hyperlegible (made to be easy to read) for everything small.
 - **Now**: one main card answers "which side, and when was the last feed?", with one big button to start the feed. Below it are three rows: Nappy, Sleep and Medicine, each with a status line and a clearly worded button.
 - **While you were away**: if you haven't opened the app for 45 minutes or more and someone else has logged something, a card at the top sums up what happened.
 - **Medicine**: each medicine has a minimum gap and a maximum per 24 hours, or is once a day. The app says "OK to give" or "Not before 14:20". Logging too soon needs a second, deliberate tap.
@@ -51,7 +52,7 @@ The app checks for new files each time it opens, so phones pick up changes withi
 | `derive.js` | Pure state logic: event log → "what's true now". Shared with the backend (copy it into Apps Script). |
 | `store.js` | Saves events on the phone, queues them, syncs with the backend. |
 | `app.js` | The screens. |
-| `styles.css` | Warm day and night colours, one colour per thing, and the Overlord's face. No red. Nothing moves at night. |
+| `styles.css` | Bright day colours and dim warm night colours, one colour per thing, the two fonts, and the Overlord's face. No red. Nothing moves at night. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and work offline. |
 | `test/derive.test.js` | Tests for `derive.js`. |
 

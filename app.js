@@ -179,7 +179,7 @@
     const h = O.londonHour(Date.now());
     const t = pref === 'day' || pref === 'night' ? pref : (h >= 19 || h < 7 ? 'night' : 'day');
     if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
-    $('#theme-color').setAttribute('content', t === 'night' ? '#15110E' : '#FAF6F0');
+    $('#theme-color').setAttribute('content', t === 'night' ? '#15110E' : '#FFF8EC');
   }
 
   // ---------- Header ----------
@@ -809,7 +809,7 @@
   function nappySheet() {
     return '<h2>Log a nappy</h2>' + whenChips([0, 10, 30, 60]) +
       '<div class="section stack">' +
-        ['wet', 'dirty', 'both'].map(d => '<button class="btn primary" data-action="nappy" data-detail="' + d + '">' + nappyWord(d) + '</button>').join('') +
+        ['wet', 'dirty', 'both'].map(d => '<button class="btn primary k-nappy" data-action="nappy" data-detail="' + d + '">' + nappyWord(d) + '</button>').join('') +
       '</div>' +
       '<button class="btn quiet" data-action="sheet-close">Cancel</button>';
   }
@@ -822,7 +822,7 @@
         line = m.status === 'done' ? 'Given today at ' + clock(m.last.t) + ' (' + esc(whoName(m.last.source)) + ')' : 'Not given yet today';
         btn = m.status === 'done'
           ? '<button class="btn secondary small" data-action="med-give" data-name="' + esc(m.name) + '" data-force="1">Log another dose</button>'
-          : '<button class="btn primary" data-action="med-give" data-name="' + esc(m.name) + '">Given now</button>';
+          : '<button class="btn primary k-meds" data-action="med-give" data-name="' + esc(m.name) + '">Given now</button>';
       } else if (m.status === 'wait') {
         line = '<b>Not yet.</b> OK from ' + esc(when(m.okFrom, now)) + '.';
         const confirming = draft.confirm === m.name;
@@ -831,7 +831,7 @@
           : '<button class="btn wait" data-action="draft" data-key="confirm" data-value="' + esc(m.name) + '">It\'s too soon. Log anyway?</button>';
       } else {
         line = 'OK to give now.';
-        btn = '<button class="btn primary" data-action="med-give" data-name="' + esc(m.name) + '">Given now</button>';
+        btn = '<button class="btn primary k-meds" data-action="med-give" data-name="' + esc(m.name) + '">Given now</button>';
       }
       const last = m.last && !m.daily
         ? '<p class="sub">Last given ' + esc(when(m.last.t, now)) + ' by ' + esc(whoName(m.last.source)) + ' · ' + m.inLast24 + ' in the last 24 hours</p>' : '';
@@ -868,7 +868,7 @@
         '<button data-action="draft" data-key="kind" data-value="breast" aria-pressed="' + (kind === 'breast') + '">' + icon('feed') + ' Breast</button>' +
         '<button data-action="draft" data-key="kind" data-value="bottle" aria-pressed="' + (kind === 'bottle') + '">' + icon('bottle') + ' Bottle</button>' +
       '</div>' + body +
-      '<div class="section stack"><button class="btn primary" data-action="feed-add-save">Add this feed</button>' +
+      '<div class="section stack"><button class="btn primary k-feed" data-action="feed-add-save">Add this feed</button>' +
       '<button class="btn quiet" data-action="sheet-close">Cancel</button></div>';
   }
 
