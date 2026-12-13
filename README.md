@@ -28,10 +28,12 @@ The app checks for new files each time it opens, so phones pick up changes withi
 
 ## What it does
 
+- **A friendly face**: the Overlord (a small crowned baby) says hello by name at the top of Now, and shows what the baby is doing: awake, asleep or feeding.
+- **One colour per thing**: feed is peach, nappy is mint, sleep is lilac, medicine is blue. The same colours are used on Now, Today and Week. At night they turn into quiet warm tones.
 - **Now**: one main card answers "which side, and when was the last feed?", with one big button to start the feed. Below it are three rows: Nappy, Sleep and Medicine, each with a status line and a clearly worded button.
 - **While you were away**: if you haven't opened the app for 45 minutes or more and someone else has logged something, a card at the top sums up what happened.
 - **Medicine**: each medicine has a minimum gap and a maximum per 24 hours, or is once a day. The app says "OK to give" or "Not before 14:20". Logging too soon needs a second, deliberate tap.
-- **Every log** shows a receipt with **Undo** and **Change time** for 8 seconds.
+- **Every log** shows a receipt with **Undo** and **Change time** for 8 seconds. The receipt starts with a few warm words ("Clean and comfy.", "Sweet dreams.") that change from time to time, with the plain facts underneath. The words live in `KIND_WORDS` in `app.js`. No scores, streaks or targets.
 - **Today**: totals, plus a timeline. Tap any entry to move its time, change its details or remove it.
 - **Week**: the last 7 days (and earlier weeks), compared only with the baby's own days. No norms, scores or streaks, and a day with nothing logged says so instead of showing zero.
   - Longest sleep, as a sentence
@@ -49,7 +51,7 @@ The app checks for new files each time it opens, so phones pick up changes withi
 | `derive.js` | Pure state logic: event log → "what's true now". Shared with the backend (copy it into Apps Script). |
 | `store.js` | Saves events on the phone, queues them, syncs with the backend. |
 | `app.js` | The screens. |
-| `styles.css` | Warm day and night colours. No red. |
+| `styles.css` | Warm day and night colours, one colour per thing, and the Overlord's face. No red. Nothing moves at night. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and work offline. |
 | `test/derive.test.js` | Tests for `derive.js`. |
 

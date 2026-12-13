@@ -118,6 +118,40 @@
 
   function buzz() { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
 
+  // ---------- The Overlord's face ----------
+  // One small crowned face whose look matches what is happening. Colours come from styles.css.
+
+  const FACE_LOOKS = {
+    awake: '<circle class="f-dot" cx="38" cy="58" r="3.6"/><circle class="f-dot" cx="62" cy="58" r="3.6"/><path class="f-line" d="M43 71q7 6 14 0"/>',
+    happy: '<path class="f-line" d="M33 60q5-6 10 0M57 60q5-6 10 0"/><path class="f-line" d="M41 69q9 9 18 0"/>',
+    feeding: '<path class="f-line" d="M33 60q5-6 10 0M57 60q5-6 10 0"/><ellipse class="f-dot" cx="50" cy="73" rx="3.4" ry="2.8"/>',
+    asleep: '<path class="f-line" d="M33 58q5 5 10 0M57 58q5 5 10 0"/><ellipse class="f-dot" cx="50" cy="73" rx="3" ry="2.4"/>' +
+      '<path class="f-z" d="M82 20h9l-9 10h9"/><path class="f-z" d="M90 40h6l-6 7h6"/>',
+  };
+  const face = look => '<svg class="face" viewBox="0 0 100 100" aria-hidden="true">' +
+    '<circle class="f-skin" cx="50" cy="60" r="33"/>' +
+    '<circle class="f-cheek" cx="31" cy="68" r="6"/><circle class="f-cheek" cx="69" cy="68" r="6"/>' +
+    (FACE_LOOKS[look] || FACE_LOOKS.awake) +
+    '<path class="f-crown" transform="rotate(-10 50 28)" d="M29 36L26 13l14 10L50 8l10 15 14-10-3 23z"/>' +
+    '</svg>';
+
+  // A few warm words after each log. Short and plain; the facts always sit underneath.
+  const KIND_WORDS = {
+    feed_start: ['Get comfy.', 'Settle in.', 'Here we go.'],
+    feed: ['Full tummy.', 'Lovely feed.', 'Nicely done.'],
+    nappy: ['Clean and comfy.', 'All fresh.', 'Fresh and dry.'],
+    asleep: ['Sweet dreams.', 'Sleep tight.', 'Shh. Sleeping.'],
+    awake: ['Hello again!', 'Wide awake.', 'Up we get.'],
+    meds: ['All done.'],
+  };
+  const lastWords = {};
+  function kindWords(kind) {
+    const list = KIND_WORDS[kind];
+    if (!list) return '';
+    const choices = list.length > 1 ? list.filter(x => x !== lastWords[kind]) : list;
+    return (lastWords[kind] = choices[Math.floor(Math.random() * choices.length)]);
+  }
+
   // ---------- App state ----------
 
   let view = 'now';
@@ -181,7 +215,21 @@
   function viewNow(now) {
     const handover = handoverCard(now);
     handoverShowing = !!handover;
-    return handover + feedCard(now) + '<div class="rows">' + nappyRow(now) + sleepRow(now) + medsRow(now) + '</div>';
+    return helloLine(now) + handover + feedCard(now) + '<div class="rows">' + nappyRow(now) + sleepRow(now) + medsRow(now) + '</div>';
+  }
+
+  // "Good morning, Beth" and what the baby is doing, next to the Overlord's face
+  function helloLine(now) {
+    const h = O.londonHour(now);
+    const hi = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : h >= 18 && h < 22 ? 'Good evening' : 'Hello';
+    const baby = S.settings.babyName || 'The Overlord';
+    let look = 'awake', doing = 'is watching';
+    if (st.feedRunning) { look = 'feeding'; doing = 'is feeding'; }
+    else if (st.sleep.asleep) { look = 'asleep'; doing = 'is asleep'; }
+    else if (st.sleep.since) doing = 'is awake';
+    return '<section class="hello">' + face(look) +
+      '<div><p class="hello-hi">' + esc(hi + ', ' + S.settings.who) + '</p>' +
+      '<p class="hello-now">' + esc(baby + ' ' + doing) + '</p></div></section>';
   }
 
   function handoverCard(now) {
@@ -225,7 +273,7 @@
         : '';
       const long = r.minutesSoFar >= 60
         ? '<p class="note">Still going? That\'s fine. Tap Finish when you\'re done.</p>' : '';
-      return '<section class="card hero running">' +
+      return '<section class="card hero running k-feed">' +
         '<p class="eyebrow"><span class="pulse"></span>Feeding now · ' + esc(whoName(r.source) === 'you' ? 'started by you' : 'started by ' + whoName(r.source)) + '</p>' +
         '<h1 class="big">' + sideName(r.side) + ' side</h1>' +
         '<p class="timer">' + (r.minutesSoFar < 1 ? 'Just started' : duration(r.minutesSoFar)) + '</p>' +
@@ -256,7 +304,7 @@
         [10, 15, 20, 30, 40, 60].map(m => '<button class="btn secondary small" data-action="fix-feed" data-mins="' + m + '">' + m + ' min</button>').join('') +
         '</div></div>';
     }
-    return '<section class="card hero">' +
+    return '<section class="card hero k-feed">' +
       '<p class="eyebrow">' + icon('feed') + 'Next feed</p>' +
       '<h1 class="big">' + sideName(next) + ' side</h1>' + lines + check +
       '<div class="stack">' +
@@ -274,7 +322,7 @@
     const sub = n ? nappyWord(n.detail) + ' at ' + esc(when(n.t, now)) : '';
     const t = st.today;
     const todayLine = t.nappies ? 'Today: ' + t.wet + ' wet, ' + t.dirty + ' dirty' : '';
-    return '<section class="row">' + icon('nappy') +
+    return '<section class="row k-nappy">' + icon('nappy') +
       '<div class="row-body"><p class="row-title">Nappy</p><p class="row-status">' + status + '</p>' +
       (sub ? '<p class="row-sub">' + sub + '</p>' : '') +
       (todayLine ? '<p class="row-sub">' + todayLine + '</p>' : '') + '</div>' +
@@ -293,7 +341,7 @@
       sub = s.since ? 'Woke at ' + esc(when(s.since, now)) : '';
       btn = '<button class="btn secondary" data-action="sleep" data-type="asleep">' + icon('moon') + 'Fell asleep</button>';
     }
-    return '<section class="row' + (s.asleep ? ' asleep' : '') + '">' + icon('moon') +
+    return '<section class="row k-sleep' + (s.asleep ? ' asleep' : '') + '">' + icon('moon') +
       '<div class="row-body"><p class="row-title">Sleep</p><p class="row-status">' + status + '</p>' +
       (sub ? '<p class="row-sub">' + sub + '</p>' : '') +
       (st.today.sleepMinutes ? '<p class="row-sub">Today: ' + duration(st.today.sleepMinutes) + '</p>' : '') + '</div>' +
@@ -320,7 +368,7 @@
     } else {
       body = '<p class="row-status">None logged yet</p>';
     }
-    return '<section class="row">' + icon('meds') +
+    return '<section class="row k-meds">' + icon('meds') +
       '<div class="row-body"><p class="row-title">Medicine</p>' + body + '</div>' +
       '<button class="btn secondary" data-action="meds-open">Give medicine</button></section>';
   }
@@ -329,13 +377,13 @@
 
   function eventLine(e) {
     switch (e.type) {
-      case 'feed': return { icon: (e.kind === 'bottle' ? 'bottle' : 'feed'), text: 'Feed: ' + feedText(e) + (e.check ? ' (please check)' : '') };
-      case 'feed_start': return { icon: 'feed', text: 'Feed started on ' + sideName(e.side) + ' (still going)' };
-      case 'side_set': return { icon: 'swap', text: 'Next side set to ' + sideName(e.side) };
-      case 'nappy': return { icon: 'nappy', text: nappyWord(e.detail) + ' nappy' };
-      case 'asleep': return { icon: 'moon', text: 'Fell asleep' };
-      case 'awake': return { icon: 'sun', text: 'Woke up' };
-      case 'meds': return { icon: 'meds', text: (e.name || 'Medicine') + ' given' };
+      case 'feed': return { kind: 'feed', icon: (e.kind === 'bottle' ? 'bottle' : 'feed'), text: 'Feed: ' + feedText(e) + (e.check ? ' (please check)' : '') };
+      case 'feed_start': return { kind: 'feed', icon: 'feed', text: 'Feed started on ' + sideName(e.side) + ' (still going)' };
+      case 'side_set': return { kind: 'feed', icon: 'swap', text: 'Next side set to ' + sideName(e.side) };
+      case 'nappy': return { kind: 'nappy', icon: 'nappy', text: nappyWord(e.detail) + ' nappy' };
+      case 'asleep': return { kind: 'sleep', icon: 'moon', text: 'Fell asleep' };
+      case 'awake': return { kind: 'sleep', icon: 'sun', text: 'Woke up' };
+      case 'meds': return { kind: 'meds', icon: 'meds', text: (e.name || 'Medicine') + ' given' };
       case 'note': return { icon: 'note', text: e.note || 'Note' };
       default: return null;
     }
@@ -354,10 +402,10 @@
 
     const title = dayOffset === 0 ? 'Today' : dayOffset === 1 ? 'Yesterday' : longDateFmt.format(new Date(dayStart + HOUR));
     const totals = [
-      [t.feeds, t.feeds === 1 ? 'feed' : 'feeds', t.feedMinutes ? duration(t.feedMinutes) + (t.bottleMl ? ', ' + t.bottleMl + ' ml' : '') : ''],
-      [duration(t.sleepMinutes), 'sleep', ''],
-      [t.wet, 'wet nappies', ''],
-      [t.dirty, 'dirty nappies', ''],
+      [t.feeds, t.feeds === 1 ? 'feed' : 'feeds', t.feedMinutes ? duration(t.feedMinutes) + (t.bottleMl ? ', ' + t.bottleMl + ' ml' : '') : '', 'feed'],
+      [duration(t.sleepMinutes), 'sleep', '', 'sleep'],
+      [t.wet, 'wet nappies', '', 'nappy'],
+      [t.dirty, 'dirty nappies', '', 'nappy'],
     ];
 
     const list = evs.length
@@ -365,7 +413,7 @@
           const l = eventLine(e);
           if (!l) return '';
           const who = whoName(e.source);
-          return '<li><button data-action="event-open" data-id="' + esc(e.id) + '">' +
+          return '<li' + (l.kind ? ' class="k-' + l.kind + '"' : '') + '><button data-action="event-open" data-id="' + esc(e.id) + '">' +
             '<span class="when">' + clock(e.t) + '</span>' + icon(l.icon) +
             '<span class="what">' + esc(l.text) + '<span class="who">' + esc(who ? 'by ' + who : '') + (e.edited ? ' · changed' : '') + '</span></span>' +
             '</button></li>';
@@ -377,7 +425,7 @@
         '<h1>' + esc(title) + '</h1>' +
         '<button data-action="day" data-step="-1" aria-label="Day after"' + (dayOffset === 0 ? ' disabled' : '') + '>›</button>' +
       '</div>' +
-      '<div class="totals">' + totals.map(x => '<div class="total"><div class="n">' + esc(x[0]) + '</div><div class="l">' + esc(x[1]) + (x[2] ? ' · ' + esc(x[2]) : '') + '</div></div>').join('') + '</div>' +
+      '<div class="totals">' + totals.map(x => '<div class="total k-' + x[3] + '"><div class="n">' + esc(x[0]) + '</div><div class="l">' + esc(x[1]) + (x[2] ? ' · ' + esc(x[2]) : '') + '</div></div>').join('') + '</div>' +
       '<button class="btn secondary small" data-action="note-open">' + icon('note') + 'Add a note</button>' +
       '<section class="card" style="padding:6px 14px">' + list + '</section>';
   }
@@ -641,6 +689,7 @@
 
   function viewWelcome() {
     return '<section class="card">' +
+      '<div class="welcome-face">' + face('awake') + '</div>' +
       '<p class="eyebrow">Hello</p>' +
       '<h1 class="big" style="font-size:34px">The Tiny Overlord is watching.</h1>' +
       '<p class="line">Feeds, nappies, sleep and medicine, for both of you, at any hour.</p>' +
@@ -699,20 +748,23 @@
 
   // ---------- Logging with a friendly receipt ----------
 
-  function logAndTell(partial, message) {
+  // kind: which warm words to show above the facts (see KIND_WORDS). Leave out for none.
+  function logAndTell(partial, message, kind) {
     buzz();
     const e = S.log(partial);
     toast(message + ' · ' + clock(Date.parse(e.time)), [
       { label: 'Undo', fn: () => { S.log({ type: 'undo', ref: e.id }); toast('Undone'); } },
       { label: 'Change time', fn: () => openEvent(e.id) },
-    ]);
+    ], kindWords(kind));
     return e;
   }
 
-  function toast(message, actions) {
+  function toast(message, actions, words) {
     const el = $('#toast');
     clearTimeout(toastTimer);
-    el.innerHTML = '<span class="msg">' + esc(message) + '</span>' + (actions || []).map((a, i) => '<button data-toast="' + i + '">' + esc(a.label) + '</button>').join('');
+    el.className = 'toast' + (words ? ' kind' : '');
+    el.innerHTML = (words ? '<span class="toast-face">' + face('happy') + '</span>' : '') +
+      '<span class="msg">' + (words ? '<b>' + esc(words) + '</b>' : '') + esc(message) + '</span>' + (actions || []).map((a, i) => '<button data-toast="' + i + '">' + esc(a.label) + '</button>').join('');
     el.hidden = false;
     el.onclick = ev => {
       const b = ev.target.closest('[data-toast]');
@@ -939,7 +991,7 @@
     'sheet-close': () => closeSheet(),
     'handover-done': () => { handoverSince = 0; handoverShowing = false; S.setSettings({ lastSeen: Date.now() }); },
 
-    'feed-start': b => logAndTell({ type: 'feed_start', side: b.dataset.side }, 'Feed started on ' + sideName(b.dataset.side)),
+    'feed-start': b => logAndTell({ type: 'feed_start', side: b.dataset.side }, 'Feed started on ' + sideName(b.dataset.side), 'feed_start'),
     'feed-switch': () => {
       const side = O.opposite(st.feedRunning.side);
       logAndTell({ type: 'feed_switch', side: side }, 'Switched to ' + sideName(side));
@@ -952,7 +1004,7 @@
       buzz();
       toast('Feed logged: ' + duration(done.minutes) + '. Next: ' + sideName(O.opposite(done.sides[0].side)), [
         { label: 'Undo', fn: () => { S.log({ type: 'undo', ref: e.id }); toast('Feed is running again'); } },
-      ]);
+      ], kindWords('feed'));
     },
     'feed-cancel': () => {
       const r = st.feedRunning;
@@ -984,7 +1036,7 @@
         e = { type: 'feed', time: start, kind: 'breast', minutes: mins, sides: order.map((s, i) => ({ side: s, minutes: i === order.length - 1 ? mins - each * (order.length - 1) : each })) };
       }
       closeSheet();
-      logAndTell(e, e.kind === 'bottle' ? 'Bottle feed added' : 'Feed added');
+      logAndTell(e, e.kind === 'bottle' ? 'Bottle feed added' : 'Feed added', 'feed');
     },
     'fix-feed': b => {
       const f = st.lastFeed;
@@ -998,22 +1050,23 @@
     'nappy': b => {
       const time = draftTime();
       closeSheet();
-      logAndTell({ type: 'nappy', detail: b.dataset.detail, time: time }, nappyWord(b.dataset.detail) + ' nappy logged');
+      logAndTell({ type: 'nappy', detail: b.dataset.detail, time: time }, nappyWord(b.dataset.detail) + ' nappy', 'nappy');
     },
 
-    'sleep': b => logAndTell({ type: b.dataset.type }, b.dataset.type === 'asleep' ? 'Asleep' : 'Awake'),
+    'sleep': b => logAndTell({ type: b.dataset.type }, b.dataset.type === 'asleep' ? 'Asleep' : 'Awake', b.dataset.type),
 
     'meds-open': () => openSheet(medsSheet, {}),
     'med-give': b => {
       const name = b.dataset.name;
       closeSheet();
-      logAndTell({ type: 'meds', name: name }, name + ' logged');
+      // No cheerful words for a dose logged sooner than the packet says
+      logAndTell({ type: 'meds', name: name }, name + ' given', b.dataset.force ? '' : 'meds');
     },
     'med-give-other': () => {
       const name = ($('#med-other').value || '').trim();
       if (!name) { $('#med-other').focus(); return; }
       closeSheet();
-      logAndTell({ type: 'meds', name: name }, name + ' logged');
+      logAndTell({ type: 'meds', name: name }, name + ' given', 'meds');
     },
 
     'note-open': () => openSheet(noteSheet),

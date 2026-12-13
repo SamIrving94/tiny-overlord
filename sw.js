@@ -2,7 +2,7 @@
    The app's own files come from the network when it's quick, otherwise from the saved copy,
    so it always opens, even with no signal.
    Calls to the backend always go to the network (the app queues them itself). */
-const VERSION = 'tto-v5';
+const VERSION = 'tto-v6';
 const FILES = ['./', 'index.html', 'styles.css', 'derive.js', 'store.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', event => {
