@@ -22,6 +22,11 @@
   const MAX_DEVICE_PAGES = 6;
 
   // Known pages only, no repeats, at least one
+  // Notes can carry a label (kind). Plain notes, first times and lines of the day are memories
+  // worth showing in summaries; thanks, settings and lines for each other are not.
+  const STORY_KINDS = ['first', 'day'];
+  function isStoryNote(e) { return e.type === 'note' && (!e.kind || STORY_KINDS.indexOf(e.kind) >= 0); }
+
   function cleanDevicePages(pages) {
     const out = [];
     (Array.isArray(pages) ? pages : []).forEach(p => {
@@ -326,7 +331,7 @@
         if (e.detail === 'dirty' || e.detail === 'both') out.nappies.dirty++;
       }
       if (e.type === 'meds') out.meds.push(e);
-      if (e.type === 'note') out.notes.push(e);
+      if (isStoryNote(e)) out.notes.push(e);
     });
     out.sleepMinutes = minutesInside(sleepPeriods(effectiveEvents(events), now), since, now);
     return out;
@@ -373,7 +378,7 @@
           if (e.detail === 'dirty' || e.detail === 'both') d.dirty++;
         }
         if (e.type === 'meds') d.meds.push({ t: e.t, name: e.name || 'Medicine', source: e.source });
-        if (e.type === 'note') d.notes.push({ t: e.t, note: e.note || '', source: e.source });
+        if (isStoryNote(e)) d.notes.push({ t: e.t, note: e.note || '', source: e.source, kind: e.kind || '' });
       });
       periods.forEach(p => {
         const s = Math.max(p.from, start), f = Math.min(p.to, end);
@@ -423,7 +428,7 @@
   }
 
   const api = {
-    TZ, FEED_AUTO_CLOSE_MIN, TYPES, DEVICE_PAGES, DEVICE_PAGES_DEFAULT, MAX_DEVICE_PAGES, cleanDevicePages,
+    TZ, FEED_AUTO_CLOSE_MIN, TYPES, isStoryNote, DEVICE_PAGES, DEVICE_PAGES_DEFAULT, MAX_DEVICE_PAGES, cleanDevicePages,
     opposite, londonParts, londonOffset, londonDayStart, londonDayKey, londonHour,
     effectiveEvents, deriveState, finishFeed, feedMinutes, feedEnd, medStatus,
     sleepPeriods, summarySince, validateEvent, daySummaries, longestSleep,

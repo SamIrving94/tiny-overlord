@@ -33,7 +33,7 @@ The app checks for new files each time it opens, so phones pick up changes withi
 - **A friendly face**: the Overlord (a small crowned baby) says hello by name at the top of Now, and shows what the baby is doing: awake, asleep or feeding.
 - **One colour per thing**: feed is coral, nappy is mint, sleep is violet, medicine is sky blue, and sunshine yellow is the Overlord's own colour. Each card, its button and its pop-up use that colour, on Now, Today and Week. Button words are always dark, so they stay easy to read. At night the colours turn into quiet warm tones.
 - **Two fonts**: Fredoka (round and friendly) for the big words and buttons, Atkinson Hyperlegible (made to be easy to read) for everything small.
-- **Sharing between phones**: while the app is open it checks for the other phone's entries every 5 seconds (every 20 seconds once it has sat untouched for 2 minutes), and straight after you log something. Tap the pill in the top corner ("All saved") to check at once.
+- **Sharing between phones**: see **Sharing** below.
 - **Now**: one main card answers "which side, and when was the last feed?", with one big button to start the feed. Below it are three rows: Nappy, Sleep and Medicine, each with a status line and a clearly worded button.
 - **While you were away**: if you haven't opened the app for 45 minutes or more and someone else has logged something, a card at the top sums up what happened.
 - **Medicine**: each medicine has a minimum gap and a maximum per 24 hours, or is once a day. The app says "OK to give" or "Not before 14:20". Logging too soon needs a second, deliberate tap.
@@ -46,6 +46,14 @@ The app checks for new files each time it opens, so phones pick up changes withi
   - Feeds each day (breast and bottle, with ml)
   - **For the health visitor**: a printable summary of the last 7 or 14 days (table, day bars, medicine given, notes). Print it, or save it as a PDF from the print screen.
 - **Night look** from 19:00 to 07:00 London time (or always day / always night). The look is set before the page draws, so there's no white flash.
+- **Thanks and lines for each other**: tap the other parent's entry and **Say thanks**. Or leave **A line for Sam** (or Beth); it sits at the top of their Now screen for a day.
+- **First times and line of the day**: **Add a note or a memory** offers a note, a first time, a line of the day, or a line for the other parent.
+- **Gentle age lines**: on a few days (1 week, 1 month, 100 days and so on) the hello card says something kind. Never a target.
+- **Our story**: Settings → What to track → **Print our story**. Your first times and lines of the day, printed or saved as a PDF.
+- **What to track**: turn off Sleep, Nappy or Medicine when you no longer need them. Both phones follow. Nothing logged is lost.
+- **Logged twice?** If both of you log the same nappy or feed within 10 minutes, the receipt says so, so one can be undone.
+- **Keep a copy**: Settings → **Download everything** saves every entry as a spreadsheet file.
+- **Print any dates**: Week → For the health visitor: the last 7 or 14 days, since you last printed, or dates you pick.
 - **Forgotten timers**: a feed left running for 90 minutes is closed automatically and flagged "How long was it really?"
 
 ## Files
@@ -58,6 +66,15 @@ The app checks for new files each time it opens, so phones pick up changes withi
 | `styles.css` | Bright day colours and dim warm night colours, one colour per thing, the two fonts, and the Overlord's face. No red. Nothing moves at night. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and work offline. |
 | `test/derive.test.js` | Tests for `derive.js`. |
+
+## Sharing
+
+- While the app is open it checks every 5 seconds (20 seconds once it has sat untouched for 2 minutes), and straight after you log something.
+- With backend version 2, the backend also **pokes** the phones through ntfy (just the number 1, no baby data). Then the app checks only every 30 seconds.
+- Every 10 minutes it fetches everything, in case something was missed.
+- **The pill** in the top corner says when this phone last checked. It turns amber after 2 minutes. Tap it to check now.
+- **Not sharing**: if something this phone sent hasn't come back from the backend within 30 seconds, even after a full fetch, the pill says "Not sharing" and Settings gets a dot. Entries stay safe on the phone. Tap **Check now** in Settings. If it stays, check the backend address and key, then that the backend has been updated.
+- **Settings → Sharing between phones** shows when the other phone and the Overlord last checked, and warns about rows in the sheet that aren't entries.
 
 ## Events
 
@@ -75,6 +92,7 @@ Everything is an event in one log. Nothing is ever deleted: `undo` cancels an ev
 | `note` | `note` | |
 | `undo` | `ref` | Undoing an `undo` brings the event back |
 | `edit` | `ref`, `patch` (e.g. `{time, detail, sides, minutes, check}`) | Applied oldest first |
+| `note` with `kind` | `kind`: `thanks` (+ `ref`), `first`, `day`, `for` (+ `name`), `setting` (+ `name`, `detail`) | New features travel as labelled notes, so an older backend still accepts them. `setting` is shared: `track` (what to track), `medping` (`on`/`off`). |
 | `device_pages` | `pages`, e.g. `["feed", "sleep", "nappy"]` | Which screens the Overlord device cycles through, in order. Any of `feed`, `sleep`, `nappy`, `meds`, `today`. The latest one counts. Set in **Settings → The Overlord's screens**. |
 
 Every event also has `id`, `time` (ISO 8601 UTC) and `source` (`app-sam`, `app-beth`, `device`).
@@ -101,6 +119,5 @@ An id it has already seen goes in `duplicate`, not written again. Check each eve
 
 ## Not done yet
 
-- Deploying the backend on real Google (see backend/README.md)
-- Push notifications (the backend can send them through ntfy; they are off by default)
+- The ntfy poke on real phones (the test machine can't reach ntfy.sh)
 - Testing on a real Android phone at minimum brightness

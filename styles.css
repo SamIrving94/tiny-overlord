@@ -93,7 +93,8 @@ body {
   color: var(--ink);
   font-family: "Atkinson Hyperlegible", "Segoe UI", Roboto, system-ui, sans-serif;
   font-size: 19px;
-  line-height: 1.45;
+  line-height: 1.5;            /* the British Dyslexia Association suggests 1.5 */
+  word-spacing: .04em;
   -webkit-tap-highlight-color: transparent;
   transition: background-color .4s ease, color .4s ease;
 }
@@ -195,7 +196,7 @@ main { outline: none; display: flex; flex-direction: column; gap: 14px; }
 /* A main button that belongs to one thing takes that thing's colour */
 .btn.primary[class*="k-"] { background: var(--k-btn); color: var(--k-btn-ink); box-shadow: 0 4px 0 var(--k-edge); }
 .btn.secondary { background: var(--surface-2); color: var(--ink); min-height: 64px; font-size: 19px; }
-.btn.quiet { background: transparent; color: var(--ink-soft); min-height: 52px; font-family: inherit; font-size: 17px; font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
+.btn.quiet { background: transparent; color: var(--ink-soft); min-height: 52px; font-family: inherit; font-size: 17px; font-weight: 700; border: 2px solid var(--line); }   /* an outline, not an underline: underlines make words harder to read */
 .btn.wait { background: var(--wait-soft); color: var(--wait); }
 .btn.confirm { background: var(--wait); color: var(--surface); }
 .btn.small { min-height: 52px; font-size: 18px; border-radius: 18px; }
@@ -389,6 +390,26 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0 0
 
 /* ---------- Health visitor summary: print ---------- */
 
+/* Night: a little bigger and bolder, for tired eyes in a dim room */
+:root[data-theme="night"] body { font-size: 20px; }
+:root[data-theme="night"] .sub, :root[data-theme="night"] .row-sub, :root[data-theme="night"] .hint,
+:root[data-theme="night"] .timeline .who, :root[data-theme="night"] .hello-hi { font-size: 18px; font-weight: 700; }
+:root[data-theme="night"] .row-status, :root[data-theme="night"] .hello-now { font-weight: 700; }
+
+/* Warm lines under "Good morning" */
+.hello .hello-extra { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; font-size: 17px; line-height: 1.4; }
+.hello-extra .ico { flex: none; width: 22px; height: 22px; margin-top: 1px; color: var(--ink-soft); }
+
+/* Settings: sharing health */
+.alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--wait-soft); color: var(--ink); }
+.alert .ico { flex: none; color: var(--wait); }
+.seen { margin: 6px 0; padding-left: 22px; }
+.seen li { margin: 4px 0; }
+.tabs button { position: relative; }
+.tabs button.needs-look::after { content: ""; position: absolute; top: 10px; right: calc(50% - 22px); width: 10px; height: 10px; border-radius: 50%; background: var(--wait); }
+.inline { display: flex; gap: 12px; flex-wrap: wrap; }
+.inline .field { flex: 1 1 140px; }
+
 @media print {
   :root, :root[data-theme="day"], :root[data-theme="night"] {
     --bg: #fff; --surface: #fff; --surface-2: #F1ECE5; --line: #D9CFC2;
@@ -419,4 +440,7 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0 0
   #print li { margin: 2pt 0; }
   .p-who { color: var(--ink-soft); }
   .p-foot { margin-top: 16pt; font-size: 9pt; color: var(--ink-soft); }
+  .story h1 { font-size: 22pt; }
+  #print .story-list { list-style: none; padding: 0; font-size: 13pt; }
+  #print .story-list li { margin: 4pt 0; }
 }

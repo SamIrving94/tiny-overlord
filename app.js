@@ -32,6 +32,10 @@
     week: svg('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h8"/>'),
     print: svg('<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>'),
     swap: svg('<path d="M7 7h13l-4-4M17 17H4l4 4"/>'),
+    star: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
+    smile: svg('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>'),
+    download: svg('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>'),
+    book: svg('<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>'),
   };
   const icon = name => '<span class="ico" aria-hidden="true">' + (ICONS[name] || '') + '</span>';
 
@@ -49,6 +53,8 @@
   const monthFmt = new Intl.DateTimeFormat('en-GB', { timeZone: O.TZ, month: 'long' });
   const fullDateFmt = new Intl.DateTimeFormat('en-GB', { timeZone: O.TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const clock = ms => clockFmt.format(new Date(ms));
+  const shortDateFmt = new Intl.DateTimeFormat('en-GB', { timeZone: O.TZ, day: 'numeric', month: 'short' });
+  const shortDate = ms => shortDateFmt.format(new Date(ms));
 
   // "Today", "Yesterday", "Wednesday 14"
   function dayLabel(dayStart, now) {
@@ -118,6 +124,40 @@
 
   function buzz() { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
 
+  // ---------- Labelled notes: settings, thanks, memories, lines for each other ----------
+  // They travel as notes with a label (kind), so any backend, even an older one, keeps
+  // and shares them like every other entry.
+  function labelled(kind) {
+    return O.effectiveEvents(S.allEvents()).filter(e => e.type === 'note' && e.kind === kind);
+  }
+  // A setting shared by both phones (the newest one wins)
+  function shared(name, fallback) {
+    const last = labelled('setting').filter(e => e.name === name).pop();
+    return last ? last.detail : fallback;
+  }
+  function setShared(name, value, message) {
+    buzz();
+    S.log({ type: 'note', kind: 'setting', name: name, detail: value });
+    if (message) toast(message);
+  }
+  // Things turned off in "What to track" (feed, nappy, sleep, meds). What's logged stays.
+  const hiddenKinds = () => String(shared('hidden', '') || '').split(',').filter(Boolean);
+  const tracking = kind => hiddenKinds().indexOf(kind) < 0;
+
+  // The other parent's name: from their entries, else the other of Sam and Beth
+  function otherName() {
+    const me = S.mySource();
+    const theirs = S.allEvents().filter(e => /^app-/.test(e.source || '') && e.source !== me).pop();
+    if (theirs) return whoName(theirs.source);
+    return S.settings.who === 'Sam' ? 'Beth' : S.settings.who === 'Beth' ? 'Sam' : 'them';
+  }
+  const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+  // Short words for an entry, for "said thanks for the 02:49 feed"
+  function shortWhat(e) {
+    return { feed: 'feed', nappy: 'nappy', asleep: 'settle to sleep', awake: 'wake-up', meds: 'medicine' }[e.type] || 'entry';
+  }
+
   // ---------- The Overlord's face ----------
   // One small crowned face whose look matches what is happening. Colours come from styles.css.
 
@@ -158,7 +198,8 @@
   let st = null;
   let dayOffset = 0;               // Today screen: 0 = today, 1 = yesterday...
   let weekOffset = 0;              // Week screen: 0 = the last 7 days, 1 = the 7 before...
-  let printDays = 7;
+  let printDays = 7;               // 7, 14, 'since' (since you last printed) or 'pick'
+  let printPick = null;            // { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }
   let handoverSince = S.settings.lastSeen || 0;
   let handoverShowing = false;
   let lastMain = '';
@@ -202,13 +243,22 @@
 
     const el = $('#sync');
     const q = S.queueLength;
-    let cls = '', text = 'All saved';
+    const st8 = S.status;
+    // "All saved" only ever proved that sending worked. Say when this phone last heard back.
+    const since = st8.lastSync ? (now - st8.lastSync) / MIN : Infinity;
+    let cls = '', text = since < 1 ? 'Checked just now' : 'Checked ' + duration(since) + ' ago';
     if (!S.connected()) { cls = 'demo'; text = 'On this phone only'; }
+    else if (st8.fault) { cls = 'pending'; text = 'Not sharing'; }
     else if (q) { cls = 'pending'; text = q + ' to send'; }
-    else if (S.status.error || !S.status.online) { cls = 'pending'; text = 'Offline, saved here'; }
+    else if (st8.error || !st8.online) { cls = 'pending'; text = 'Offline, saved here'; }
+    else if (!st8.lastSync) { cls = 'pending'; text = 'Checking…'; }
+    else if (since >= 2) cls = 'pending';
     el.className = 'sync ' + cls;
     el.innerHTML = '<span class="dot"></span>' + esc(text);
-    el.setAttribute('aria-label', S.connected() ? text + '. Tap to check for updates' : text + '. Tap to set up sharing');
+    el.setAttribute('aria-label', S.connected() ? text + '. Tap to check now' : text + '. Tap to set up sharing');
+    // A dot on Settings when something there needs a look
+    const settingsTab = document.querySelector('#tabs [data-view="settings"]');
+    if (settingsTab) settingsTab.classList.toggle('needs-look', S.connected() && (st8.fault || st8.backend.bad > 0));
   }
 
   // ---------- Now ----------
@@ -216,7 +266,8 @@
   function viewNow(now) {
     const handover = handoverCard(now);
     handoverShowing = !!handover;
-    return helloLine(now) + handover + feedCard(now) + '<div class="rows">' + nappyRow(now) + sleepRow(now) + medsRow(now) + '</div>';
+    return helloLine(now) + handover + (tracking('feed') ? feedCard(now) : '') + '<div class="rows">' +
+      (tracking('nappy') ? nappyRow(now) : '') + (tracking('sleep') ? sleepRow(now) : '') + (tracking('meds') ? medsRow(now) : '') + '</div>';
   }
 
   // "Good morning, Beth" and what the baby is doing, next to the Overlord's face
@@ -228,9 +279,52 @@
     if (st.feedRunning) { look = 'feeding'; doing = 'is feeding'; }
     else if (st.sleep.asleep) { look = 'asleep'; doing = 'is asleep'; }
     else if (st.sleep.since) doing = 'is awake';
+    const extras = helloExtras(now).map(x => '<p class="hello-extra">' + icon(x.icon) + '<span>' + esc(x.text) + '</span></p>').join('');
     return '<section class="hello">' + face(look) +
       '<div><p class="hello-hi">' + esc(hi + ', ' + S.settings.who) + '</p>' +
-      '<p class="hello-now">' + esc(baby + ' ' + doing) + '</p></div></section>';
+      '<p class="hello-now">' + esc(baby + ' ' + doing) + '</p>' + extras + '</div></section>';
+  }
+
+  // Warm lines that can't be failed: tied to the baby's age and to each other, never to using the app
+  const AGE_LINES = {
+    1: 'Day one. Welcome to the world, {baby}.',
+    7: 'One week of looking after a whole new person.',
+    14: 'Two weeks. You are learning a whole new person.',
+    21: 'Three weeks of days and nights together.',
+    28: 'Four weeks. Look how far you have come.',
+    42: 'Six weeks together.',
+    56: 'Eight weeks of {baby}.',
+    84: 'Twelve weeks. A whole season of {baby}.',
+    100: 'One hundred days of {baby}.',
+    183: 'Half a year of {baby}.',
+    365: 'One whole year of {baby}.',
+  };
+  function ageLine(now) {
+    const b = S.settings.birthDate;
+    const born = b ? Date.parse(b + 'T12:00:00Z') : NaN;
+    if (!isFinite(born)) return '';
+    const day = Math.floor((O.londonDayStart(now) - O.londonDayStart(born)) / DAY + 0.5) + 1;
+    const line = AGE_LINES[day];
+    return line ? line.replace(/\{baby\}/g, S.settings.babyName || 'your baby') : '';
+  }
+
+  function helloExtras(now) {
+    const me = S.mySource();
+    const out = [];
+    const age = ageLine(now);
+    if (age) out.push({ icon: 'star', text: age });
+    // A line the other parent left for me, for a day
+    const forMe = labelled('for').filter(e => e.source !== me && sameName(e.name, S.settings.who) && now - e.t < DAY).pop();
+    if (forMe) out.push({ icon: 'note', text: 'From ' + whoName(forMe.source) + ': ' + forMe.note });
+    // Thanks for something I did, for 12 hours
+    const evs = O.effectiveEvents(S.allEvents());
+    const byId = new Map(evs.map(e => [e.id, e]));
+    const thanks = labelled('thanks').filter(e => e.source !== me && now - e.t < 12 * HOUR && byId.has(e.ref) && byId.get(e.ref).source === me).pop();
+    if (thanks) {
+      const t = byId.get(thanks.ref);
+      out.push({ icon: 'smile', text: whoName(thanks.source) + ' said thanks for the ' + clock(t.t) + ' ' + shortWhat(t) + '.' });
+    }
+    return out;
   }
 
   function handoverCard(now) {
@@ -252,7 +346,7 @@
     }
     sum.meds.forEach(m => items.push('<b>' + esc(m.name || 'Medicine') + '</b> at ' + clock(m.t) + ' (' + esc(whoName(m.source)) + ')'));
     if (sum.sleepMinutes) items.push('<b>Slept ' + duration(sum.sleepMinutes) + '</b>');
-    sum.notes.forEach(n => items.push('Note: ' + esc(n.note)));
+    sum.notes.forEach(n => items.push((n.kind === 'first' ? 'First time: ' : n.kind === 'day' ? 'Line of the day: ' : 'Note: ') + esc(n.note)));
     if (!items.length) return '';
 
     return '<section class="card handover">' +
@@ -385,7 +479,12 @@
       case 'asleep': return { kind: 'sleep', icon: 'moon', text: 'Fell asleep' };
       case 'awake': return { kind: 'sleep', icon: 'sun', text: 'Woke up' };
       case 'meds': return { kind: 'meds', icon: 'meds', text: (e.name || 'Medicine') + ' given' };
-      case 'note': return { icon: 'note', text: e.note || 'Note' };
+      case 'note':
+        if (e.kind === 'first') return { icon: 'star', text: 'First time: ' + (e.note || '') };
+        if (e.kind === 'day') return { icon: 'book', text: 'Line of the day: ' + (e.note || '') };
+        if (e.kind === 'for') return { icon: 'note', text: 'A line for ' + (e.name || 'you') + ': ' + (e.note || '') };
+        if (e.kind) return null;   // thanks and settings are shown elsewhere
+        return { icon: 'note', text: e.note || 'Note' };
       default: return null;
     }
   }
@@ -407,16 +506,19 @@
       [duration(t.sleepMinutes), 'sleep', '', 'sleep'],
       [t.wet, 'wet nappies', '', 'nappy'],
       [t.dirty, 'dirty nappies', '', 'nappy'],
-    ];
+    ].filter(x => tracking(x[3]));
 
-    const list = evs.length
+    const thanked = thanksByRef();
+    const list = evs.some(e => eventLine(e))
       ? '<ul class="timeline">' + evs.map(e => {
           const l = eventLine(e);
           if (!l) return '';
           const who = whoName(e.source);
+          const ty = (thanked.get(e.id) || []).map(t => whoName(t.source) === 'you' ? 'you said thanks' : whoName(t.source) + ' said thanks');
           return '<li' + (l.kind ? ' class="k-' + l.kind + '"' : '') + '><button data-action="event-open" data-id="' + esc(e.id) + '">' +
             '<span class="when">' + clock(e.t) + '</span>' + icon(l.icon) +
-            '<span class="what">' + esc(l.text) + '<span class="who">' + esc(who ? 'by ' + who : '') + (e.edited ? ' · changed' : '') + '</span></span>' +
+            '<span class="what">' + esc(l.text) + '<span class="who">' + esc(who ? 'by ' + who : '') + (e.edited ? ' · changed' : '') +
+              (ty.length ? ' · ' + esc(ty.join(', ')) : '') + '</span></span>' +
             '</button></li>';
         }).join('') + '</ul>'
       : '<p class="empty">Nothing logged ' + (dayOffset === 0 ? 'yet today' : 'on this day') + '.</p>';
@@ -427,8 +529,15 @@
         '<button data-action="day" data-step="-1" aria-label="Day after"' + (dayOffset === 0 ? ' disabled' : '') + '>›</button>' +
       '</div>' +
       '<div class="totals">' + totals.map(x => '<div class="total k-' + x[3] + '"><div class="n">' + esc(x[0]) + '</div><div class="l">' + esc(x[1]) + (x[2] ? ' · ' + esc(x[2]) : '') + '</div></div>').join('') + '</div>' +
-      '<button class="btn secondary small" data-action="note-open">' + icon('note') + 'Add a note</button>' +
+      '<button class="btn secondary small" data-action="note-open">' + icon('note') + 'Add a note or a memory</button>' +
       '<section class="card" style="padding:6px 14px">' + list + '</section>';
+  }
+
+  // id of an entry → the thanks said for it
+  function thanksByRef() {
+    const m = new Map();
+    labelled('thanks').forEach(t => { if (!m.has(t.ref)) m.set(t.ref, []); m.get(t.ref).push(t); });
+    return m;
   }
 
   // ---------- Your week ----------
@@ -519,20 +628,44 @@
 
       '<section class="card"><h2>For the health visitor</h2>' +
         '<p>A short summary of feeds, nappies, sleep, medicine and notes. Print it, or save it as a PDF to show on your phone.</p>' +
-        '<div class="field"><span class="label">How many days?</span><div class="choice">' +
-          [7, 14].map(n => '<button data-action="print-days" data-days="' + n + '" aria-pressed="' + (printDays === n) + '">Last ' + n + ' days</button>').join('') +
+        '<div class="field"><span class="label">Which days?</span><div class="choice">' +
+          [[7, 'Last 7 days'], [14, 'Last 14 days']].concat(S.settings.lastPrinted ? [['since', 'Since ' + shortDate(S.settings.lastPrinted)]] : []).concat([['pick', 'Pick dates']])
+            .map(x => '<button data-action="print-days" data-days="' + x[0] + '" aria-pressed="' + (printDays === x[0]) + '">' + esc(x[1]) + '</button>').join('') +
         '</div></div>' +
+        (printDays === 'pick'
+          ? '<div class="inline"><div class="field"><label for="print-from">From</label><input type="date" id="print-from" data-print="from" value="' + esc((printPick || {}).from || ymd(now - 13 * DAY)) + '" max="' + ymd(now) + '"></div>' +
+            '<div class="field"><label for="print-to">To</label><input type="date" id="print-to" data-print="to" value="' + esc((printPick || {}).to || ymd(now)) + '" max="' + ymd(now) + '"></div></div>'
+          : '') +
+        (printDays === 'since' ? '<p class="hint">From the day you last printed it: ' + esc(fullDateFmt.format(new Date(S.settings.lastPrinted))) + '.</p>' : '') +
         '<div class="stack"><button class="btn primary" data-action="print">' + icon('print') + 'Print or save as PDF</button></div>' +
       '</section>';
   }
 
   // ---------- Health visitor summary (printed) ----------
 
-  function printSummary(n) {
+  const dayOf = ymd => O.londonDayStart(Date.parse(ymd + 'T12:00:00Z'));
+  const ymd = ms => O.londonDayKey(ms);
+
+  // Which days to print: { from, to } as London day starts
+  function printRange(now) {
+    const today = O.londonDayStart(now);
+    if (printDays === 'pick' && printPick && printPick.from && printPick.to) {
+      let from = dayOf(printPick.from), to = Math.min(dayOf(printPick.to), today);
+      if (from > to) [from, to] = [to, from];
+      return { from: from, to: to, exact: true };
+    }
+    if (printDays === 'since' && S.settings.lastPrinted) return { from: O.londonDayStart(S.settings.lastPrinted), to: today, exact: true };
+    const n = printDays === 14 ? 14 : 7;
+    return { from: O.londonDayStart(today - (n - 1) * DAY + 12 * HOUR), to: today, exact: false };
+  }
+
+  function printSummary(range) {
     const now = Date.now();
     const events = S.allEvents();
-    const days = O.daySummaries(events, { now: now, days: n });
-    while (days.length > 1 && !days[0].logged) days.shift();   // don't start with empty days from before the app was used
+    let n = Math.max(1, Math.min(120, Math.round((range.to - range.from) / DAY) + 1));
+    const days = O.daySummaries(events, { now: now, days: n, end: range.to + 12 * HOUR });
+    // For "last 7 days", don't start with empty days from before the app was used
+    if (!range.exact) while (days.length > 1 && !days[0].logged) days.shift();
     n = days.length;
     const first = days[0], last = days[days.length - 1];
     const s = S.settings;
@@ -555,7 +688,7 @@
       return '<li><b>' + esc(fullDay(d)) + ':</b> ' + Object.keys(byName).map(k => esc(k) + ' at ' + byName[k].join(', ')).join('; ') + '</li>';
     }).join('');
     const notes = days.reduce((a, d) => a.concat(d.notes.map(x => Object.assign({ day: d }, x))), [])
-      .map(x => '<li><b>' + esc(fullDay(x.day)) + ', ' + clock(x.t) + ':</b> ' + esc(x.note) + (x.source ? ' <span class="p-who">(' + esc(whoName(x.source) === 'you' ? S.settings.who : whoName(x.source)) + ')</span>' : '') + '</li>').join('');
+      .map(x => '<li><b>' + esc(fullDay(x.day)) + ', ' + clock(x.t) + ':</b> ' + (x.kind === 'first' ? 'First time: ' : '') + esc(x.note) + (x.source ? ' <span class="p-who">(' + esc(whoName(x.source) === 'you' ? S.settings.who : whoName(x.source)) + ')</span>' : '') + '</li>').join('');
 
     return '<header class="p-head">' +
         '<h1>' + esc(name) + ': feeds, nappies and sleep</h1>' +
@@ -572,13 +705,77 @@
       '<footer class="p-foot">Logged at home by ' + esc(name === 'Baby' ? 'the' : name + '\'s') + ' parents with The Tiny Overlord. UK times. Made ' + esc(fullDateFmt.format(new Date(now))) + ' at ' + clock(now) + '.</footer>';
   }
 
-  function printNow() {
+  function printHtml(html) {
     const el = $('#print');
-    el.innerHTML = printSummary(printDays);
+    el.innerHTML = html;
     document.body.classList.add('printing');
     const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
     window.print();
+  }
+
+  function printNow() {
+    const html = printSummary(printRange(Date.now()));
+    S.setSettings({ lastPrinted: Date.now() });
+    printHtml(html);
+  }
+
+  // Every entry as a spreadsheet file. The last column keeps the whole entry, so nothing is lost.
+  function downloadCsv(all) {
+    const cols = ['day', 'time', 'what', 'who', 'id', 'type', 'side', 'minutes', 'detail', 'name', 'note', 'source', 'ref', 'json'];
+    const cell = v => { const t = String(v == null ? '' : v); return /[",\n\r]/.test(t) || /^[=+\-@]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const rows = all.slice().sort((a, b) => Date.parse(a.time) - Date.parse(b.time)).map(e => {
+      const t = Date.parse(e.time);
+      const l = eventLine(Object.assign({}, e, { t: t }));
+      return [ymd(t), clock(t), l ? l.text : e.type, whoName(e.source) === 'you' ? S.settings.who : whoName(e.source),
+        e.id, e.type, e.side || '', e.minutes != null ? e.minutes : '', e.detail || '', e.name || '', e.note || '', e.source || '', e.ref || '', JSON.stringify(e)].map(cell).join(',');
+    });
+    const blob = new Blob(['\ufeff' + cols.join(',') + '\r\n' + rows.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'tiny-overlord-' + ymd(Date.now()) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---------- The story of the first weeks (printed keepsake) ----------
+  // Memories and a few plain totals. Nothing compared with anyone, no scores.
+
+  function printStory(all) {
+    const now = Date.now();
+    const evs = O.effectiveEvents(all).filter(e => e.t <= now && e.type !== 'device_pages');
+    const s = S.settings;
+    const name = s.babyName || 'our baby';
+    const real = evs.filter(e => e.type !== 'note' || !e.kind || e.kind === 'first' || e.kind === 'day');
+    const first = real.length ? real[0].t : now;
+    const days = Math.max(1, Math.round((O.londonDayStart(now) - O.londonDayStart(first)) / DAY) + 1);
+    const count = type => evs.filter(e => e.type === type).length;
+    const nappies = evs.filter(e => e.type === 'nappy');
+    const sleepMins = O.sleepPeriods(evs, now).reduce((a, p) => a + (p.to - p.from) / MIN, 0);
+    const best = O.longestSleep(all, first, now, now);
+    const firsts = evs.filter(e => e.type === 'note' && e.kind === 'first');
+    const lines = evs.filter(e => e.type === 'note' && e.kind === 'day');
+    const people = Array.from(new Set(evs.map(e => e.source).filter(x => /^app-/.test(x || '')))).map(x => whoName(x) === 'you' ? s.who : whoName(x));
+    const dated = e => esc(fullDateFmt.format(new Date(e.t)));
+    const born = s.birthDate ? Date.parse(s.birthDate + 'T12:00:00Z') : NaN;
+
+    return '<header class="p-head story">' +
+        '<h1>The story of ' + esc(name) + '\'s first ' + (days <= 1 ? 'day' : days < 14 ? days + ' days' : Math.round(days / 7) + ' weeks') + '</h1>' +
+        '<p>' + (isFinite(born) ? 'Born ' + esc(fullDateFmt.format(new Date(born))) + '. ' : '') +
+          'From ' + esc(fullDateFmt.format(new Date(first))) + ' to ' + esc(fullDateFmt.format(new Date(now))) + '.</p>' +
+      '</header>' +
+      '<h2>Together you looked after ' + esc(name) + ' through</h2>' +
+      '<ul class="story-list">' +
+        '<li><b>' + count('feed') + '</b> feeds</li>' +
+        '<li><b>' + nappies.length + '</b> nappies</li>' +
+        '<li><b>' + Math.round(sleepMins / 60) + ' hours</b> of sleep (theirs, not yours)</li>' +
+        (count('meds') ? '<li><b>' + count('meds') + '</b> doses of medicine</li>' : '') +
+      '</ul>' +
+      (best ? '<p>The longest sleep was <b>' + esc(duration((best.to - best.from) / MIN)) + '</b>, on ' + esc(fullDateFmt.format(new Date(best.from))) + '.</p>' : '') +
+      '<h2>First times</h2>' + (firsts.length ? '<ul>' + firsts.map(e => '<li><b>' + dated(e) + ':</b> ' + esc(e.note) + '</li>').join('') + '</ul>' : '<p>None written down. There were lots.</p>') +
+      (lines.length ? '<h2>Lines of the day</h2><ul>' + lines.map(e => '<li><b>' + dated(e) + ':</b> ' + esc(e.note) + '</li>').join('') + '</ul>' : '') +
+      '<footer class="p-foot">Made with love, and not much sleep, by ' + esc(people.length ? people.join(' and ') : 'two tired parents') + '. Kept with The Tiny Overlord.</footer>';
   }
 
   // ---------- Settings ----------
@@ -659,24 +856,34 @@
         '<div class="field"><label for="baby-born">Date of birth</label><input type="date" id="baby-born" data-setting="birthDate" value="' + esc(s.birthDate) + '"></div>' +
       '</section>' +
 
+      trackCard() +
+
       deviceScreensCard() +
 
       '<section class="card"><h2>Medicines</h2>' +
         '<p class="hint">Use the numbers on the packet, or what your pharmacist or GP told you. The app only reminds you of them.</p>' +
         meds +
         '<div class="stack"><button class="btn secondary small" data-action="med-add">Add a medicine</button></div>' +
+        medPingField() +
       '</section>' +
 
       '<section class="card"><h2>Sharing between phones</h2>' +
         (connected
-          ? '<p>Connected. Everything is shared with the other phone and the Overlord.</p>' +
-            '<div class="stack"><button class="btn secondary small" data-action="copy-setup">Copy setup link for the other phone</button>' +
+          ? sharingHealth() +
+            '<div class="stack"><button class="btn secondary small" data-action="sync-now">Check now</button>' +
+            '<button class="btn secondary small" data-action="copy-setup">Copy setup link for the other phone</button>' +
             '<button class="btn quiet" data-action="disconnect">Stop sharing on this phone</button></div>'
           : '<p>Right now everything stays on this phone. To share, paste the setup link, or the backend address and key.</p>' +
             '<div class="field"><label for="setup-paste">Setup link</label><input type="url" id="setup-paste" placeholder="Paste the link here"></div>' +
             '<div class="field"><label for="api-url">Backend address</label><input type="url" id="api-url" value="' + esc(s.apiUrl) + '" placeholder="https://script.google.com/macros/s/…/exec"></div>' +
             '<div class="field"><label for="api-token">Key</label><input type="password" id="api-token" value="' + esc(s.token) + '"></div>' +
             '<div class="stack"><button class="btn primary" data-action="connect">Connect</button></div>') +
+      '</section>' +
+
+      '<section class="card"><h2>Keep a copy</h2>' +
+        '<p>Save every entry ever logged as a spreadsheet file on this phone. The Google Sheet is the main copy; this one is yours to keep somewhere else.</p>' +
+        '<div class="stack"><button class="btn secondary small" data-action="download">' + icon('download') + 'Download everything</button></div>' +
+        (S.settings.lastDownload ? '<p class="hint">Last saved ' + esc(when(S.settings.lastDownload, Date.now())) + '.</p>' : '') +
       '</section>' +
 
       '<section class="card"><h2>Try it out</h2>' +
@@ -686,6 +893,65 @@
           '<button class="btn quiet" data-action="clear">Clear everything on this phone</button>' +
         '</div>' +
       '</section>';
+  }
+
+  // ---------- Settings: sharing health ----------
+
+  function deviceName(source) {
+    if (source === 'device') return 'The Overlord';
+    if (source === S.mySource()) return 'This phone';
+    return whoName(source) + '\'s phone';
+  }
+
+  function sharingHealth() {
+    const now = Date.now();
+    const st8 = S.status, b = st8.backend;
+    const lines = [];
+    if (st8.fault) lines.push('<p class="alert">' + icon('swap') + '<span><b>Not sharing.</b> Entries from this phone are reaching the backend but not coming back, so the other phone may not see them. They are safe here. Tap Check now. If it stays, see "Sharing" in the app\'s README.</span></p>');
+    lines.push('<p>This phone last checked: <b>' + esc(st8.lastSync ? ago(st8.lastSync, now) : 'not yet') + '</b>' + (st8.poked ? ' · instant updates on' : '') + '</p>');
+    const seen = Object.keys(b.seen || {}).filter(k => k !== S.mySource());
+    if (seen.length) {
+      lines.push('<ul class="seen">' + seen.sort().map(k =>
+        '<li>' + esc(deviceName(k)) + ': seen ' + esc(ago(b.seen[k], now)) + '</li>').join('') + '</ul>');
+      if (seen.indexOf('device') >= 0) lines.push('<p class="hint">The Overlord sleeps between checks, so up to 10 minutes is normal.</p>');
+    } else if (b.v >= 2) lines.push('<p class="hint">The other phone and the Overlord have not checked in the last 6 hours.</p>');
+    if (b.bad > 0) lines.push('<p class="alert">' + icon('note') + '<span><b>The sheet has ' + b.bad + (b.bad === 1 ? ' row' : ' rows') + ' that ' + (b.bad === 1 ? 'is' : 'are') + ' not an entry</b> (for example, only a date). Sharing ignores ' + (b.bad === 1 ? 'it' : 'them') + ', but please delete ' + (b.bad === 1 ? 'it' : 'them') + ': open the sheet, right-click the tabs, show the hidden Log tab, and delete rows with no number in the first column.</span></p>');
+    if (st8.lastSync && b.v < S.BACKEND_WANTED) lines.push('<p class="hint">The Google backend is an older version. Instant updates, "seen" times and the medicine ping start working once it is updated (see AUTO_UPDATES.md).</p>');
+    if (b.v > S.BACKEND_WANTED) lines.push('<p class="hint">The backend is newer than this app. Close the app and open it again to update.</p>');
+    return lines.join('');
+  }
+
+  function otherSeenText() {
+    const now = Date.now(), seen = S.status.backend.seen || {};
+    const k = Object.keys(seen).filter(x => /^app-/.test(x) && x !== S.mySource()).sort((a, b) => seen[b] - seen[a])[0];
+    return k ? deviceName(k) + ' checked ' + ago(seen[k], now) : '';
+  }
+
+  // ---------- Settings: what to track, and the story of the first weeks ----------
+
+  const TRACK = [['feed', 'Feeds'], ['nappy', 'Nappies'], ['sleep', 'Sleep'], ['meds', 'Medicine']];
+  function trackCard() {
+    return '<section class="card"><h2>What to track</h2>' +
+      '<p class="hint">Turn things off as you need them less. Both phones follow. Nothing already logged is lost.</p>' +
+      '<div class="choice">' + TRACK.map(x => '<button data-action="track" data-kind="' + x[0] + '" aria-pressed="' + tracking(x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
+      '<p style="margin-top:16px">When you stop, or whenever you like: your first weeks as a printed story, with your first times and lines of the day.</p>' +
+      '<div class="stack"><button class="btn secondary small" data-action="story">' + icon('book') + 'Print our story</button></div>' +
+    '</section>';
+  }
+
+  function medPingField() {
+    const on = shared('medPing', 'off') === 'on';
+    const b = S.status.backend;
+    const note = !S.connected() ? 'Needs sharing set up.'
+      : S.status.lastSync && b.v < 2 ? 'Needs the backend update first (see AUTO_UPDATES.md).'
+      : S.status.lastSync && !b.alerts ? 'Needs alerts set up on the backend (NTFY_TOPIC, see backend/README.md).'
+      : '';
+    return '<div class="field" style="margin-top:18px"><span class="label">Ping when a dose is OK again</span>' +
+      '<p class="hint">One ping to both phones when it is OK to give the next dose, if needed. Day and night. It shows the time, never a dose. It uses the medicines set on the backend.</p>' +
+      '<div class="choice">' +
+        '<button data-action="med-ping" data-on="off" aria-pressed="' + !on + '">Off</button>' +
+        '<button data-action="med-ping" data-on="on" aria-pressed="' + on + '">On</button>' +
+      '</div>' + (note ? '<p class="hint">' + esc(note) + '</p>' : '') + '</div>';
   }
 
   function viewWelcome() {
@@ -752,12 +1018,24 @@
   // kind: which warm words to show above the facts (see KIND_WORDS). Leave out for none.
   function logAndTell(partial, message, kind) {
     buzz();
+    const twin = twinOf(partial);
     const e = S.log(partial);
-    toast(message + ' · ' + clock(Date.parse(e.time)), [
+    // Did the other parent just log the same thing? Say so, with Undo right there. No extra tap.
+    const also = twin ? '. ' + cap(whoName(twin.source)) + ' logged ' + (twin.type === 'nappy' ? 'a nappy' : 'a feed') + ' at ' + clock(twin.t) + ' too' : '';
+    toast(message + ' · ' + clock(Date.parse(e.time)) + also, [
       { label: 'Undo', fn: () => { S.log({ type: 'undo', ref: e.id }); toast('Undone'); } },
       { label: 'Change time', fn: () => openEvent(e.id) },
     ], kindWords(kind));
     return e;
+  }
+
+  // The same kind of entry, by someone else, within 10 minutes: probably the same nappy or feed
+  function twinOf(partial) {
+    if (partial.type !== 'nappy' && partial.type !== 'feed') return null;
+    const t = partial.time != null ? (typeof partial.time === 'number' ? partial.time : Date.parse(partial.time)) : Date.now();
+    const me = S.mySource();
+    return O.effectiveEvents(S.allEvents()).filter(e => e.type === partial.type && e.source && e.source !== me &&
+      Math.abs(e.t - t) <= 10 * MIN).pop() || null;
   }
 
   function toast(message, actions, words) {
@@ -880,10 +1158,26 @@
       '</div><button class="btn quiet" data-action="sheet-close">Cancel</button>';
   }
 
+  // You write them. No checklist, no ages, nothing to keep up.
+  function noteKinds() {
+    return [
+      { kind: '', label: 'A note', ask: 'What happened?', eg: 'For example: big spit-up after the feed', save: 'Save note' },
+      { kind: 'first', label: 'A first time', ask: 'What was the first?', eg: 'For example: first proper smile', save: 'Save this first' },
+      { kind: 'day', label: 'Line of the day', ask: 'One line about today', eg: 'For example: fell asleep holding my finger', save: 'Save the line' },
+      { kind: 'for', label: 'A line for ' + otherName(), ask: 'A line for ' + otherName(), eg: 'For example: you were brilliant last night', save: 'Leave it for ' + otherName() },
+    ];
+  }
   function noteSheet() {
-    return '<h2>Add a note</h2>' +
-      '<div class="field"><label for="note-text">What happened?</label><input type="text" id="note-text" placeholder="For example: big spit-up after the feed"></div>' +
-      '<div class="section stack"><button class="btn primary" data-action="note-save">Save note</button>' +
+    const kinds = noteKinds();
+    const k = kinds.find(x => x.kind === (draft.kind || '')) || kinds[0];
+    return '<h2>Add a note or a memory</h2>' +
+      '<div class="section choice">' + kinds.map(x =>
+        '<button data-action="draft" data-key="kind" data-value="' + x.kind + '" aria-pressed="' + (x === k) + '">' + esc(x.label) + '</button>').join('') +
+      '</div>' +
+      '<div class="field"><label for="note-text">' + esc(k.ask) + '</label><input type="text" id="note-text" placeholder="' + esc(k.eg) + '" value="' + esc(draft.text || '') + '"></div>' +
+      (k.kind === 'for' ? '<p class="sub">' + esc(otherName()) + ' sees it at the top of the app for a day.</p>' : '') +
+      (k.kind === 'first' || k.kind === 'day' ? '<p class="sub">It goes in your story, which you can print later (Settings).</p>' : '') +
+      '<div class="section stack"><button class="btn primary" data-action="note-save">' + esc(k.save) + '</button>' +
       '<button class="btn quiet" data-action="sheet-close">Cancel</button></div>';
   }
 
@@ -907,8 +1201,16 @@
         [5, 10, 15, 20, 30, 45].map(m => '<button data-action="event-mins" data-mins="' + m + '" aria-pressed="' + (O.feedMinutes(e) === m) + '">' + m + ' min</button>').join('') +
         '</div></div>';
     }
+    const me = S.mySource();
+    const canThank = e.source && e.source !== me && e.source !== 'device' && e.type !== 'note';
+    const saidThanks = (thanksByRef().get(e.id) || []).some(t => t.source === me);
+    const thanks = canThank
+      ? '<div class="stack">' + (saidThanks
+          ? '<p class="line">' + icon('smile') + 'You said thanks.</p>'
+          : '<button class="btn secondary small" data-action="thanks">' + icon('smile') + 'Say thanks to ' + esc(whoName(e.source)) + '</button>') + '</div>'
+      : '';
     return '<h2>' + esc(l.text) + '</h2>' +
-      '<p class="line">' + esc(when(e.t, now)) + (e.source ? ' · by ' + esc(whoName(e.source)) : '') + '</p>' +
+      '<p class="line">' + esc(when(e.t, now)) + (e.source ? ' · by ' + esc(whoName(e.source)) : '') + '</p>' + thanks +
       '<div class="section"><span class="label">Move the time</span><div class="choice" style="margin-top:8px">' +
         shift.map(m => '<button data-action="event-shift" data-mins="' + m + '">' + (m < 0 ? m + ' min' : '+' + m + ' min') + '</button>').join('') +
       '</div></div>' +
@@ -993,8 +1295,34 @@
     'sync-now': async () => {
       if (!S.connected()) return go('settings');
       toast('Checking…');
-      await S.sync();
-      toast(S.status.error || !S.status.online ? 'Could not check just now. Everything is saved on this phone.' : 'Up to date');
+      await S.sync({ full: true });
+      const st8 = S.status;
+      if (st8.fault) toast('Not sharing: entries from this phone are not coming back. They are safe here. See Settings.');
+      else if (st8.error || !st8.online) toast('Could not check just now. Everything is saved on this phone.');
+      else { const other = otherSeenText(); toast('Up to date' + (other ? '. ' + other : '')); }
+    },
+    'track': b => {
+      const k = b.dataset.kind;
+      const off = hiddenKinds().filter(x => x !== k);
+      const turningOff = tracking(k);
+      if (turningOff) off.push(k);
+      const name = TRACK.find(x => x[0] === k)[1];
+      setShared('hidden', off.join(','), turningOff ? name + ' off. Turn it on again any time.' : name + ' on');
+    },
+    'med-ping': b => setShared('medPing', b.dataset.on, b.dataset.on === 'on' ? 'Medicine ping on' : 'Medicine ping off'),
+    'story': async () => {
+      toast('Gathering your story…');
+      let all;
+      try { all = await S.fetchEverything(); } catch (e) { toast('Could not reach the backend just now. Try again in a minute.'); return; }
+      printHtml(printStory(all));
+    },
+    'download': async () => {
+      toast('Getting everything…');
+      let all;
+      try { all = await S.fetchEverything(); } catch (e) { toast('Could not reach the backend just now. Try again in a minute.'); return; }
+      downloadCsv(all);
+      S.setSettings({ lastDownload: Date.now() });
+      toast('Saved ' + all.length + ' entries. Keep the file somewhere safe.');
     },
     'sheet-close': () => closeSheet(),
     'handover-done': () => { handoverSince = 0; handoverShowing = false; S.setSettings({ lastSeen: Date.now() }); },
@@ -1081,11 +1409,21 @@
     'note-save': () => {
       const text = ($('#note-text').value || '').trim();
       if (!text) { $('#note-text').focus(); return; }
+      const kind = draft.kind || '';
       closeSheet();
-      logAndTell({ type: 'note', note: text }, 'Note saved');
+      if (!kind) return logAndTell({ type: 'note', note: text }, 'Note saved');
+      if (kind === 'for') return logAndTell({ type: 'note', kind: 'for', name: otherName(), note: text }, 'Left for ' + otherName());
+      logAndTell({ type: 'note', kind: kind, note: text }, kind === 'first' ? 'First time saved' : 'Line of the day saved');
     },
 
     'event-open': b => openEvent(b.dataset.id),
+    'thanks': () => {
+      const e = O.effectiveEvents(S.allEvents()).find(x => x.id === draft.id);
+      if (!e) return;
+      buzz();
+      S.log({ type: 'note', kind: 'thanks', ref: e.id });
+      toast('Thanks sent to ' + whoName(e.source));
+    },
     'event-shift': b => {
       const e = O.effectiveEvents(S.allEvents()).find(x => x.id === draft.id);
       if (!e) return;
@@ -1123,6 +1461,8 @@
     },
 
     'draft': b => {
+      const typed = $('#note-text');
+      if (typed) draft.text = typed.value;
       const v = b.dataset.value;
       draft[b.dataset.key] = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
       drawSheet();
@@ -1130,7 +1470,12 @@
 
     'day': b => { dayOffset = Math.max(0, dayOffset + Number(b.dataset.step)); render(); },
     'week': b => { weekOffset = Math.max(0, weekOffset + Number(b.dataset.step)); render(); },
-    'print-days': b => { printDays = Number(b.dataset.days); render(); },
+    'print-days': b => {
+      const v = b.dataset.days;
+      printDays = /^\d+$/.test(v) ? Number(v) : v;
+      if (printDays === 'pick' && !printPick) printPick = { from: ymd(Date.now() - 13 * DAY), to: ymd(Date.now()) };
+      render();
+    },
     'print': () => printNow(),
 
     'set-who': b => S.setSettings({ who: b.dataset.who }),
@@ -1203,6 +1548,10 @@
       const v = el.value.trim();
       if (el.dataset.setting === 'who' && !v) return;
       S.setSettings({ [el.dataset.setting]: v });
+    }
+    if (el.dataset.print) {
+      printPick = Object.assign({}, printPick, { [el.dataset.print]: el.value });
+      render();
     }
     if (el.dataset.medField) {
       const i = Number(el.closest('[data-med]').dataset.med);
