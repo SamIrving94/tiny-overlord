@@ -24,6 +24,8 @@ Published at **https://samirving94.github.io/tiny-overlord/** from the public re
 npm run publish-app
 ```
 
+Or let GitHub do it: once [automatic updates](../AUTO_UPDATES.md) are set up, merging a change to `webapp/` into `main` publishes it.
+
 The app checks for new files each time it opens, so phones pick up changes within a minute or two.
 
 ## What it does
