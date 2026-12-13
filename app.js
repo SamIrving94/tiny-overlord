@@ -403,10 +403,12 @@
       '<p class="eyebrow">' + icon('feed') + 'Next feed</p>' +
       '<h1 class="big">' + sideName(next) + ' side</h1>' + lines + check +
       '<div class="stack">' +
-        '<button class="btn primary" data-action="feed-start" data-side="' + next + '">Start feed on ' + sideName(next) + '</button>' +
+        '<div class="pair">' + ['left', 'right'].map(sd =>
+          '<button class="btn ' + (sd === next ? 'primary' : 'secondary') + '" data-action="feed-start" data-side="' + sd + '">Start ' + sideName(sd) + '</button>').join('') +
+        '</div>' +
         '<div class="pair">' +
-          '<button class="btn secondary small" data-action="feed-start" data-side="' + O.opposite(next) + '">Start on ' + sideName(O.opposite(next)) + '</button>' +
-          '<button class="btn secondary small" data-action="feed-add">Bottle or past feed</button>' +
+          '<button class="btn secondary small" data-action="feed-add" data-kind="bottle">' + icon('bottle') + 'Bottle</button>' +
+          '<button class="btn secondary small" data-action="feed-add" data-kind="breast">Log a finished feed</button>' +
         '</div>' +
       '</div></section>';
   }
@@ -562,21 +564,27 @@
     return '<p class="legend">' + items.map(i => '<span><span class="key ' + i[0] + '"></span>' + esc(i[1]) + '</span>').join('') + '</p>';
   }
 
-  // One row per day, midnight to midnight: sleep shaded, feeds marked
-  function dayBars(days, now, dated) {
+  // One row per day, midnight to midnight. what: 'sleep' (sleep shaded) or 'feeds' (feeds marked)
+  function dayBars(days, now, dated, what, valueText) {
     const axis = '<div class="axis" aria-hidden="true">' + ['00:00', '06:00', '12:00', '18:00'].map((t, i) =>
       '<span style="left:' + (i * 25) + '%">' + t + '</span>').join('') + '</div>';
     const rows = days.map(d => {
       const len = d.end - d.start;
-      const blocks =
-        d.sleepBlocks.map(b => '<span class="blk sleep" style="left:' + pct(b.from - d.start, len) + ';width:' + pct(b.to - b.from, len) + '"></span>').join('') +
-        d.feedBlocks.map(b => '<span class="blk feed' + (b.kind === 'bottle' ? ' bottle' : '') + '" style="left:' + pct(b.from - d.start, len) + ';width:' + pct(b.to - b.from, len) + '"></span>').join('');
+      const blocks = what === 'feeds' ?
+        d.feedBlocks.map(b => '<span class="blk feed' + (b.kind === 'bottle' ? ' bottle' : '') + '" style="left:' + pct(b.from - d.start, len) + ';width:' + pct(b.to - b.from, len) + '"></span>').join('') :
+        d.sleepBlocks.map(b => '<span class="blk sleep" style="left:' + pct(b.from - d.start, len) + ';width:' + pct(b.to - b.from, len) + '"></span>').join('');
       const future = now < d.end ? '<span class="blk future" style="left:' + pct(now - d.start, len) + ';right:0"></span>' : '';
       const sleepText = d.sleepMinutes ? duration(d.sleepMinutes) + ' asleep' : (d.logged ? 'No sleep logged' : 'Nothing logged');
-      return '<div class="drow"><div class="chead"><span class="clabel">' + esc(dated ? dayNumFmt.format(new Date(d.start + HOUR)) : dayLabel(d.start, now)) + '</span><span class="cval">' + esc(sleepText) + '</span></div>' +
+      const val = what === 'feeds' ? (d.feeds ? valueText(d) : (d.logged ? 'No feeds logged' : 'Nothing logged')) : sleepText;
+      return '<div class="drow"><div class="chead"><span class="clabel">' + esc(dated ? dayNumFmt.format(new Date(d.start + HOUR)) : dayLabel(d.start, now)) + '</span><span class="cval">' + esc(val) + '</span></div>' +
         '<div class="track">' + blocks + future + '</div></div>';
     }).join('');
     return axis + rows;
+  }
+
+  function feedsText(d) {
+    return d.feeds + (d.feeds === 1 ? ' feed' : ' feeds') +
+      (d.bottleFeeds ? ' (' + d.bottleFeeds + (d.bottleFeeds === 1 ? ' bottle' : ' bottles') + (d.bottleMl ? ', ' + d.bottleMl + ' ml' : '') + ')' : '');
   }
 
   // `dated`: always name the day ("Wednesday 14"), for the printed summary
@@ -598,9 +606,6 @@
     const title = weekOffset === 0 ? 'Your week' : weekOffset === 1 ? 'The week before' : weekOffset + ' weeks before';
     const best = longestSleepText(O.longestSleep(S.allEvents(), first.start, last.end, now), now);
 
-    const feedsText = d => d.feeds + (d.feeds === 1 ? ' feed' : ' feeds') +
-      (d.bottleFeeds ? ' (' + d.bottleFeeds + (d.bottleFeeds === 1 ? ' bottle' : ' bottles') + (d.bottleMl ? ', ' + d.bottleMl + ' ml' : '') + ')' : '');
-
     return '<div class="daybar">' +
         '<button data-action="week" data-step="1" aria-label="The week before">‹</button>' +
         '<h1>' + esc(title) + '</h1>' +
@@ -618,12 +623,12 @@
           d => d.wet + ' wet, ' + d.dirty + ' dirty') +
       '</section>' +
 
-      '<section class="card chart"><h2>Sleep and feeds through the day</h2>' + legend([['sleep', 'Asleep'], ['feed', 'Breastfeed'], ['bottle', 'Bottle']]) +
-        dayBars(newestFirst, now) +
+      '<section class="card chart"><h2>Sleep each day</h2>' + legend([['sleep', 'Asleep']]) +
+        dayBars(newestFirst, now, false, 'sleep') +
       '</section>' +
 
       '<section class="card chart"><h2>Feeds each day</h2>' + legend([['feed', 'Breastfeed'], ['bottle', 'Bottle']]) +
-        countRows(newestFirst, now, [{ key: 'breastFeeds', cls: 'feed' }, { key: 'bottleFeeds', cls: 'bottle' }], feedsText) +
+        dayBars(newestFirst, now, false, 'feeds', feedsText) +
       '</section>' +
 
       '<section class="card"><h2>For the health visitor</h2>' +
@@ -698,8 +703,10 @@
       '<table class="p-table"><thead><tr><th scope="col">Day</th><th scope="col">Feeds</th><th scope="col">Wet nappies</th><th scope="col">Dirty nappies</th><th scope="col">Sleep</th><th scope="col">Longest sleep</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table>' +
       (best ? '<p><b>Longest sleep in these days:</b> ' + esc(best.big) + ' (' + esc(best.sub) + ').</p>' : '') +
-      '<h2>Sleep and feeds through the day</h2>' + legend([['sleep', 'Asleep'], ['feed', 'Breastfeed'], ['bottle', 'Bottle']]) +
-      '<div class="p-bars">' + dayBars(days, now, true) + '</div>' +
+      '<h2>Sleep each day</h2>' + legend([['sleep', 'Asleep']]) +
+      '<div class="p-bars">' + dayBars(days, now, true, 'sleep') + '</div>' +
+      '<h2>Feeds each day</h2>' + legend([['feed', 'Breastfeed'], ['bottle', 'Bottle']]) +
+      '<div class="p-bars">' + dayBars(days, now, true, 'feeds', feedsText) + '</div>' +
       '<h2>Medicine given</h2>' + (meds ? '<ul>' + meds + '</ul>' : '<p>None logged.</p>') +
       '<h2>Notes</h2>' + (notes ? '<ul>' + notes + '</ul>' : '<p>None.</p>') +
       '<footer class="p-foot">Logged at home by ' + esc(name === 'Baby' ? 'the' : name + '\'s') + ' parents with The Tiny Overlord. UK times. Made ' + esc(fullDateFmt.format(new Date(now))) + ' at ' + clock(now) + '.</footer>';
@@ -900,6 +907,10 @@
   function deviceName(source) {
     if (source === 'device') return 'The Overlord';
     if (source === S.mySource()) return 'This phone';
+    if (/^widget-/.test(source)) {
+      const n = source.replace(/^widget-/, '');
+      return (S.mySource() === 'app-' + n ? 'Your' : n.charAt(0).toUpperCase() + n.slice(1) + '\'s') + ' home-screen widget';
+    }
     return whoName(source) + '\'s phone';
   }
 
@@ -1132,16 +1143,17 @@
           '<button data-action="draft" data-key="sides" data-value="' + x[0] + '" aria-pressed="' + ((draft.sides || 'left') === x[0]) + '">' + x[1] + '</button>').join('') +
         '</div></div>';
       body += '<div class="section"><span class="label">How long in total?</span><div class="choice" style="margin-top:8px">' +
-        [5, 10, 15, 20, 30, 45].map(m => '<button data-action="draft" data-key="mins" data-value="' + m + '" aria-pressed="' + ((draft.mins || 15) === m) + '">' + m + ' min</button>').join('') +
-        '</div></div>';
+        [5, 10, 15, 20, 30, 45].map(m => '<button data-action="draft" data-key="mins" data-value="' + m + '" aria-pressed="' + (!typedMins() && (draft.mins || 15) === m) + '">' + m + ' min</button>').join('') +
+        '</div>' + typedField('minsTyped', 'Or type the minutes', 'For example, 25', 'numeric') + '</div>';
     } else {
       body += '<div class="section"><span class="label">How much?</span><div class="choice" style="margin-top:8px">' +
-        [30, 60, 90, 120, 150, 180].map(m => '<button data-action="draft" data-key="ml" data-value="' + m + '" aria-pressed="' + ((draft.ml || 90) === m) + '">' + m + ' ml</button>').join('') +
-        '</div></div>';
+        [30, 60, 90, 120, 150, 180].map(m => '<button data-action="draft" data-key="ml" data-value="' + m + '" aria-pressed="' + (!typedMl() && (draft.ml || 90) === m) + '">' + m + ' ml</button>').join('') +
+        '</div>' + typedField('mlTyped', 'Or type the amount in ml', 'For example, 75', 'numeric') + '</div>';
     }
     body += '<div class="section"><span class="label">When did it start?</span><div class="choice" style="margin-top:8px">' +
-      [0, 15, 30, 60, 120].map(m => '<button data-action="draft" data-key="ago" data-value="' + m + '" aria-pressed="' + ((draft.ago || 0) === m) + '">' + (m === 0 ? 'Just now' : duration(m) + ' ago') + '</button>').join('') +
-      '</div></div>';
+      [0, 15, 30, 60, 120].map(m => '<button data-action="draft" data-key="ago" data-value="' + m + '" aria-pressed="' + (!draft.atTyped && (draft.ago || 0) === m) + '">' +
+        (m === 0 ? (kind === 'breast' ? 'It just finished' : 'Just now') : duration(m) + ' ago') + '</button>').join('') +
+      '</div>' + typedField('atTyped', 'Or the exact start time', '', 'time') + '</div>';
     return '<h2>Add a feed</h2>' +
       '<div class="section choice">' +
         '<button data-action="draft" data-key="kind" data-value="breast" aria-pressed="' + (kind === 'breast') + '">' + icon('feed') + ' Breast</button>' +
@@ -1149,6 +1161,20 @@
       '</div>' + body +
       '<div class="section stack"><button class="btn primary k-feed" data-action="feed-add-save">Add this feed</button>' +
       '<button class="btn quiet" data-action="sheet-close">Cancel</button></div>';
+  }
+
+  // A box to type an exact number or time, kept while the sheet redraws
+  function typedField(key, label, eg, type) {
+    const input = type === 'time'
+      ? '<input type="time" id="fd-' + key + '" data-draft="' + key + '" value="' + esc(draft[key] || '') + '">'
+      : '<input type="number" inputmode="numeric" min="1" max="500" id="fd-' + key + '" data-draft="' + key + '" placeholder="' + esc(eg) + '" value="' + esc(draft[key] || '') + '">';
+    return '<div class="field typed"><label for="fd-' + key + '">' + esc(label) + '</label>' + input + '</div>';
+  }
+  function typedNumber(v, max) { const n = Math.round(Number(v)); return n >= 1 && n <= max ? n : 0; }
+  function typedMins() { return typedNumber(draft.minsTyped, 300); }
+  function typedMl() { return typedNumber(draft.mlTyped, 500); }
+  function keepTyped() {
+    document.querySelectorAll('[data-draft]').forEach(i => { draft[i.dataset.draft] = i.value; });
   }
 
   function feedEarlierSheet() {
@@ -1359,14 +1385,20 @@
       editEvent(r.id, { time: new Date(r.start - Number(b.dataset.mins) * MIN).toISOString() }, 'Start time moved');
       closeSheet();
     },
-    'feed-add': () => openSheet(feedAddSheet, { kind: 'breast', sides: st.nextSide, mins: 15, ml: 90, ago: 0 }),
+    'feed-add': b => openSheet(feedAddSheet, { kind: b.dataset.kind || 'breast', sides: st.nextSide, mins: 15, ml: 90, ago: 0 }),
     'feed-add-save': () => {
-      const start = Date.now() - (draft.ago || 0) * MIN - (draft.kind === 'breast' && !draft.ago ? (draft.mins || 15) * MIN : 0);
+      keepTyped();
+      const now = Date.now();
+      const mins = typedMins() || draft.mins || 15;
+      let start = now - (draft.ago || 0) * MIN - (draft.kind === 'breast' && !draft.ago ? mins * MIN : 0);
+      if (/^\d\d:\d\d$/.test(draft.atTyped || '')) {
+        start = londonTimeOn(now, draft.atTyped);
+        if (start > now + MIN) start -= DAY;   // a time later than now means yesterday
+      }
       let e;
       if (draft.kind === 'bottle') {
-        e = { type: 'feed', time: start, kind: 'bottle', ml: draft.ml || 90 };
+        e = { type: 'feed', time: start, kind: 'bottle', ml: typedMl() || draft.ml || 90 };
       } else {
-        const mins = draft.mins || 15;
         const order = String(draft.sides || 'left').split('-');
         const each = Math.round(mins / order.length);
         e = { type: 'feed', time: start, kind: 'breast', minutes: mins, sides: order.map((s, i) => ({ side: s, minutes: i === order.length - 1 ? mins - each * (order.length - 1) : each })) };
@@ -1463,8 +1495,12 @@
     'draft': b => {
       const typed = $('#note-text');
       if (typed) draft.text = typed.value;
+      keepTyped();
       const v = b.dataset.value;
       draft[b.dataset.key] = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+      // Tapping a choice replaces what was typed for the same question
+      const clears = { mins: 'minsTyped', ml: 'mlTyped', ago: 'atTyped' }[b.dataset.key];
+      if (clears) draft[clears] = '';
       drawSheet();
     },
 
@@ -1539,6 +1575,15 @@
     if (!b || b.disabled) return;
     const fn = actions[b.dataset.action];
     if (fn) { ev.preventDefault(); fn(b); }
+  });
+
+  // Typing an exact number or time: remember it, and the choice buttons for that question let go
+  document.addEventListener('input', ev => {
+    const el = ev.target;
+    if (!el.dataset || !el.dataset.draft) return;
+    draft[el.dataset.draft] = el.value;
+    const key = { minsTyped: 'mins', mlTyped: 'ml', atTyped: 'ago' }[el.dataset.draft];
+    if (key && el.value) document.querySelectorAll('[data-action="draft"][data-key="' + key + '"]').forEach(x => x.setAttribute('aria-pressed', 'false'));
   });
 
   // Settings text fields save when you leave them

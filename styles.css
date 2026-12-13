@@ -444,3 +444,8 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0 0
   #print .story-list { list-style: none; padding: 0; font-size: 13pt; }
   #print .story-list li { margin: 4pt 0; }
 }
+
+/* Add a feed: type an exact number or time */
+.field.typed { margin-top: 12px; }
+.field.typed label { font-size: 16px; font-weight: 600; color: var(--ink-soft); }
+.field.typed input { max-width: 220px; }
