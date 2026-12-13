@@ -891,7 +891,7 @@
         '<p>For Android phones: how the baby is right now on your home screen, with one button for the next thing.</p>' +
         '<ol class="steps"><li>Tap <b>Download the widget</b>, then open the file. Allow installing when Android asks.</li>' +
         '<li>Tap <b>Copy setup link</b>. Open <b>Overlord widget</b>, paste it, and type your name.</li>' +
-        '<li>Press and hold your home screen, tap <b>Widgets</b>, and add <b>The Tiny Overlord</b>. Make it 3 rows tall to see today\'s strip.</li></ol>' +
+        '<li>Press and hold your home screen, tap <b>Widgets</b>, and add <b>The Tiny Overlord</b>. Make it taller to see today\'s strip too.</li></ol>' +
         '<div class="pair"><a class="btn secondary small" href="widget/overlord-widget.apk" download>' + icon('download') + 'Download the widget</a>' +
         '<button class="btn secondary small" data-action="copy-setup">Copy setup link</button></div>' +
         '<p class="hint">New versions arrive by themselves: the widget shows "Update ready", tap it, then Update.</p>' +
