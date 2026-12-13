@@ -128,6 +128,11 @@
     return flushing;
   }
 
+  // Row numbers are small whole numbers. Anything else is not a cursor.
+  function saneCursor(c) {
+    return typeof c === 'number' && Math.floor(c) === c && c > 0 && c < 1e9 ? c : 0;
+  }
+
   function mergeEvents(base, extra) {
     const map = new Map(base.map(e => [e.id, e]));
     extra.forEach(e => map.set(e.id, e));
@@ -139,11 +144,15 @@
     if (!connected()) return;
     status.syncing = true; emit();
     try {
-      const cursor = read(K.cursor, 0) || 0;
+      const cursor = saneCursor(read(K.cursor, 0));
       const params = { a: 'events', since: cursor };
       if (!cursor) params.from = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString();
       const data = await call(params);
-      if (cursor && (data.cursor || 0) < cursor) {
+      // A cursor that is not a sensible row number means the backend's Log has a bad row in it.
+      // Never remember one: with no cursor every check asks for everything again, which is
+      // slower but always right. (Remembering one is how two phones once stopped sharing.)
+      const theirs = saneCursor(data.cursor);
+      if (cursor && theirs < cursor) {
         // The backend is newer than what we remember (e.g. a fresh sheet): start again from it
         write(K.cursor, 0);
         status.syncing = false;
@@ -151,7 +160,7 @@
       }
       events = cursor ? mergeEvents(events, data.events || []) : mergeEvents([], data.events || []);
       write(K.events, events);
-      write(K.cursor, data.cursor || cursor);
+      write(K.cursor, theirs);
       const have = new Set(events.map(e => e.id));
       queue = queue.filter(e => !have.has(e.id));
       write(K.queue, queue);
