@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "3",
+  "versionCode": 4,
+  "versionName": "4",
   "apk": "overlord-widget.apk",
-  "sha256": "ac4df2f0eaaf48d5bcb1880684f286c5b338db1eef60b147bb120d32f8d401be",
+  "sha256": "9a433e81f36e75dd9577c942cdf476f675f21963d954e553b1fc753acaf1898f",
   "signer": "e9d19fdd4083c079e26127a30d4089ab5a390bcce83665da9451372f2538ca33"
 }
