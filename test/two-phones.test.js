@@ -30,8 +30,9 @@ function world() {
   };
 }
 
-function phone(w, who) {
-  const store = new Map();
+function phone(w, who, opts) {
+  opts = opts || {};
+  const store = opts.storage || new Map();
   const RealDate = Date;
   class PhoneDate extends RealDate {
     constructor(...a) { if (a.length === 0) super(w.clock.now); else super(...a); }
@@ -51,7 +52,7 @@ function phone(w, who) {
     setTimeout: () => 0, clearTimeout: () => {},          // the test decides when phones check
     localStorage: {
       getItem: k => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
+      setItem: (k, v) => { if (w.storageFull) throw new Error('QuotaExceededError'); store.set(k, String(v)); },
     },
     navigator: { onLine: true },
     document: { visibilityState: 'visible', addEventListener: () => {} },
@@ -60,6 +61,7 @@ function phone(w, who) {
     atob: s => Buffer.from(s, 'base64').toString('binary'),
     EventSource: FakeEventSource,
     fetch: async (url, opts) => {
+      if (w.noSignal) throw new TypeError('Failed to fetch');
       const params = Object.fromEntries(new URL(url).searchParams);
       const out = opts && opts.method === 'POST' ? w.b.post(params, opts.body) : w.b.get(params);
       return { json: async () => out };
@@ -69,7 +71,8 @@ function phone(w, who) {
   vm.createContext(sandbox);
   vm.runInContext(STORE, sandbox, { filename: 'store.js' });
   const S = sandbox.window.Store;
-  S.setSettings({ who, apiUrl: 'https://script.google.com/macros/s/TEST/exec', token: TOKEN });
+  if (opts.alone) S.setSettings({ who });
+  else S.setSettings({ who, apiUrl: 'https://script.google.com/macros/s/TEST/exec', token: TOKEN });
   return S;
 }
 
@@ -201,4 +204,92 @@ test('each phone knows when the other phone and the device were last seen', asyn
   assert.equal(sam.status.backend.seen['app-beth'], START);
   assert.equal(sam.status.backend.seen.device, START);
   assert.equal(sam.status.backend.v, 2);
+});
+
+// ---------- Nothing is ever lost ----------
+
+test('stopping sharing keeps entries that have not been sent yet, and sends them on rejoining', async () => {
+  const w = world();
+  const sam = phone(w, 'Sam');
+  await sam.sync();
+  w.noSignal = true;
+  sam.log({ type: 'nappy', detail: 'wet' });
+  await sam.sync();
+  assert.equal(sam.queueLength, 1);
+  sam.setSettings({ apiUrl: '', token: '' });
+  assert.ok(has(sam, e => e.type === 'nappy'), 'still on the phone');
+  w.noSignal = false;
+  sam.setSettings({ apiUrl: 'https://script.google.com/macros/s/TEST/exec', token: TOKEN });
+  await sam.sync();
+  const beth = phone(w, 'Beth');
+  await beth.sync();
+  assert.equal(beth.allEvents().filter(e => e.type === 'nappy').length, 1);
+});
+
+test('the app open twice on one phone: neither copy overwrites the other', () => {
+  const w = world();
+  const storage = new Map();
+  const a = phone(w, 'Sam', { storage, alone: true }), b = phone(w, 'Sam', { storage, alone: true });
+  a.log({ type: 'nappy', detail: 'wet' });
+  b.log({ type: 'nappy', detail: 'dirty' });
+  a.log({ type: 'asleep' });
+  assert.equal(phone(w, 'Sam', { storage, alone: true }).allEvents().length, 3);
+});
+
+test('an entry the backend refuses is kept and shown, not dropped', async () => {
+  const w = world();
+  const sam = phone(w, 'Sam');
+  sam.log({ type: 'nappy', detail: 'sparkly' });
+  await sam.sync();
+  assert.equal(sam.refused.length, 1);
+  assert.match(sam.refused[0].why, /nappy/);
+  await sam.sync({ full: true });
+  assert.ok(has(sam, e => e.detail === 'sparkly'));
+  assert.equal(sam.queueLength, 0, 'and it does not block the ones behind it');
+});
+
+test('when the phone cannot save, it says so and carries on, then recovers', () => {
+  const w = world();
+  const storage = new Map();
+  const sam = phone(w, 'Sam', { storage, alone: true });
+  w.storageFull = true;
+  sam.log({ type: 'nappy', detail: 'wet' });
+  assert.equal(sam.status.unsaved, true);
+  assert.ok(has(sam, e => e.type === 'nappy'));
+  w.storageFull = false;
+  assert.equal(sam.saveAll(), true);
+  assert.equal(phone(w, 'Sam', { storage, alone: true }).allEvents().length, 1);
+});
+
+test('an entry logged while a check is under way goes out straight after it', async () => {
+  const w = world();
+  const sam = phone(w, 'Sam'), beth = phone(w, 'Beth');
+  const first = sam.sync();
+  sam.log({ type: 'nappy', detail: 'wet' });
+  await first;
+  await beth.sync();
+  assert.ok(has(beth, e => e.type === 'nappy'));
+});
+
+test('trying a backend tells a wrong key from no answer, and changes nothing', async () => {
+  const w = world();
+  const sam = phone(w, 'Sam', { alone: true });
+  const to = { apiUrl: 'https://script.google.com/macros/s/TEST/exec', token: 'wrong' };
+  assert.equal(await sam.tryBackend(to), 'key');
+  assert.equal(await sam.tryBackend(Object.assign({}, to, { token: TOKEN })), '');
+  w.noSignal = true;
+  assert.equal(await sam.tryBackend(Object.assign({}, to, { token: TOKEN })), 'unreachable');
+  assert.equal(sam.connected(), false);
+});
+
+test('a setup link brings the baby\'s name too, and odd links are ignored', () => {
+  const w = world();
+  const sam = phone(w, 'Sam');
+  sam.setSettings({ babyName: 'Fern 🌿', birthDate: '2026-11-02' });
+  const got = sam.readSetupLink(sam.setupLink());
+  assert.deepEqual(JSON.parse(JSON.stringify(got)), { apiUrl: 'https://script.google.com/macros/s/TEST/exec', token: TOKEN, babyName: 'Fern 🌿', birthDate: '2026-11-02' });
+  const link = o => '#setup=' + Buffer.from(JSON.stringify(o)).toString('base64');
+  assert.equal(sam.readSetupLink(link({ url: 'javascript:alert(1)', token: 'x' })), null);
+  assert.equal(sam.readSetupLink(link({ url: 'https://ok.test', token: '' })), null);
+  assert.equal(sam.readSetupLink('#setup=%%%'), null);
 });
